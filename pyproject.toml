@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentinelqa"
+version = "0.1.0"
+description = "LLM quality assurance and regression detection platform"
+readme = "README.md"
+requires-python = ">=3.13"
+license = {text = "MIT"}
+authors = [{name = "SentinelQA contributors"}]
+
+[tool.setuptools.packages.find]
+include = ["app*", "core*", "engine*", "providers*", "registry*", "evaluation*", "storage*", "observability*", "security*", "human_review*", "reporting*", "alerts*", "budgets*"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+src = ["."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-ra --strict-markers"
+
+[tool.coverage.run]
+branch = true
+source = ["app", "core", "providers"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 0
+
+[tool.mypy]
+plugins = ["pydantic.mypy"]
+python_version = "3.13"
+warn_return_any = true
+warn_unused_configs = true
+check_untyped_defs = true
+ignore_missing_imports = true
