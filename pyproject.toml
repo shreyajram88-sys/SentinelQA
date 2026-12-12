@@ -10,14 +10,21 @@ readme = "README.md"
 requires-python = ">=3.13"
 license = {text = "MIT"}
 authors = [{name = "SentinelQA contributors"}]
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
 
 [tool.setuptools.packages.find]
-include = ["app*", "core*", "engine*", "providers*", "registry*", "evaluation*", "storage*", "observability*", "security*", "human_review*", "reporting*", "alerts*", "budgets*"]
+where = ["src"]
+
+[tool.setuptools.package-data]
+sentinelqa = ["py.typed", "storage/migrations/script.py.mako", "reporting/templates/*"]
 
 [tool.ruff]
 target-version = "py313"
 line-length = 100
-src = ["."]
+src = ["src", "."]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
@@ -29,11 +36,11 @@ addopts = "-ra --strict-markers"
 
 [tool.coverage.run]
 branch = true
-source = ["app", "core", "providers"]
+source = ["sentinelqa"]
 
 [tool.coverage.report]
 show_missing = true
-fail_under = 0
+fail_under = 85
 
 [tool.mypy]
 plugins = ["pydantic.mypy"]
@@ -42,3 +49,7 @@ warn_return_any = true
 warn_unused_configs = true
 check_untyped_defs = true
 ignore_missing_imports = true
+strict = true
+files = ["src", "scripts", "tests"]
+mypy_path = "src"
+explicit_package_bases = true

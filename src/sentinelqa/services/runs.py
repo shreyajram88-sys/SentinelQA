@@ -1,0 +1,58 @@
+"""Run lifecycle. Executing evaluators is Phase 2."""
+
+import uuid
+from datetime import UTC, datetime
+
+from sentinelqa.core.exceptions import ConflictError
+from sentinelqa.domain.runs import CaseResult, RunConfig, RunRecord, RunStatus
+from sentinelqa.services.ports import RunRepository
+
+_TRANSITIONS: dict[RunStatus, frozenset[RunStatus]] = {
+    RunStatus.PENDING: frozenset({RunStatus.RUNNING, RunStatus.FAILED}),
+    RunStatus.RUNNING: frozenset({RunStatus.COMPLETED, RunStatus.FAILED}),
+    RunStatus.COMPLETED: frozenset(),
+    RunStatus.FAILED: frozenset(),
+}
+
+
+class RunService:
+    def __init__(self, runs: RunRepository, *, store_response_content: bool = False) -> None:
+        self._runs = runs
+        self._store_content = store_response_content
+
+    def create(self, config: RunConfig) -> RunRecord:
+        run = RunRecord(
+            run_id=uuid.uuid4().hex,
+            config=config,
+            status=RunStatus.PENDING,
+            created_at=datetime.now(UTC),
+        )
+        self._runs.add(run)
+        return run
+
+    def get(self, run_id: str) -> RunRecord:
+        return self._runs.get(run_id)
+
+    def transition(self, run_id: str, status: RunStatus) -> RunRecord:
+        current = self._runs.get(run_id).status
+        if status not in _TRANSITIONS[current]:
+            raise ConflictError(f"cannot move run from {current.value} to {status.value}")
+        finished = status in {RunStatus.COMPLETED, RunStatus.FAILED}
+        self._runs.set_status(run_id, status, datetime.now(UTC) if finished else None)
+        return self._runs.get(run_id)
+
+    def record(self, run_id: str, result: CaseResult) -> None:
+        """Persist a case result; response text and score detail are dropped unless enabled."""
+        if self._runs.get(run_id).status is not RunStatus.RUNNING:
+            raise ConflictError("results can only be recorded on a running run")
+        if not self._store_content:
+            result = result.model_copy(
+                update={
+                    "generation": result.generation.model_copy(update={"text": ""}),
+                    "scores": tuple(s.model_copy(update={"detail": None}) for s in result.scores),
+                }
+            )
+        self._runs.add_case_result(run_id, result)
+
+    def results(self, run_id: str) -> list[CaseResult]:
+        return self._runs.case_results(run_id)

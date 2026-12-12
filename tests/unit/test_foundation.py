@@ -6,13 +6,14 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.api.schemas import HealthResponse
-from app.main import app
-from core.config import Settings
-from core.exceptions import ProviderConfigurationError
-from core.logging import configure_logging
-from providers.groq_provider import GroqProvider
-from providers.mock_provider import MockProvider
+from sentinelqa.api.main import app
+from sentinelqa.api.schemas import HealthResponse
+from sentinelqa.core.config import Settings
+from sentinelqa.core.exceptions import ProviderConfigurationError
+from sentinelqa.core.logging import configure_logging
+from sentinelqa.domain.generation import GenerationRequest
+from sentinelqa.providers.groq_provider import GroqProvider
+from sentinelqa.providers.mock_provider import MockProvider
 
 
 def test_configuration_defaults_and_environment(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -31,7 +32,8 @@ def test_missing_groq_credentials_fail_only_when_live_provider_is_created() -> N
 
 
 def test_mock_provider_initializes_without_credentials() -> None:
-    assert MockProvider("sample").generate("ignored") == "sample"
+    result = MockProvider("sample").generate(GenerationRequest.from_text("ignored"))
+    assert result.ok and result.text == "sample"
 
 
 def test_health_schema_rejects_unknown_fields() -> None:
