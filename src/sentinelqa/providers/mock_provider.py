@@ -19,12 +19,14 @@ class MockProvider:
         self,
         response: str = "mock response",
         responder: Callable[[GenerationRequest], str] | None = None,
+        model: str = MOCK_MODEL,
     ) -> None:
         self.response = response
         self._responder = responder
+        self._model = model
 
     def resolve_model(self, request: GenerationRequest) -> str:
-        return request.model or MOCK_MODEL
+        return request.model or self._model
 
     def generate(self, request: GenerationRequest) -> GenerationResult:
         text = self._responder(request) if self._responder else self.response

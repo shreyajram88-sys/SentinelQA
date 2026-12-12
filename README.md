@@ -2,6 +2,27 @@
 
 SentinelQA is a modular quality and regression testing platform for LLM powered applications. It compares prompt or application versions against versioned golden datasets and is designed to surface quality, safety, semantic, and operational regressions before release.
 
+## Try it (no API key)
+
+After the setup below, from the project root:
+
+```powershell
+.venv\Scripts\python.exe -m sentinelqa demo
+```
+
+It evaluates a support-message classifier, saves a baseline, re-runs the same prompt (PASS) and then a deliberately degraded one (REGRESSION). Reports go to `reports/demo/`, the database to `data/demo.db`. The model is a scripted mock that follows the category guide in the prompt, so it shows the workflow, not how a real model would behave.
+
+## Evaluate your own prompt
+
+```powershell
+$py = ".venv\Scripts\python.exe"
+& $py -m sentinelqa run --dataset datasets/golden/customer_support.json --prompt prompts/customer_classifier/baseline.json --suite suites/customer_support.json --set-baseline main
+& $py -m sentinelqa run --dataset datasets/golden/customer_support.json --prompt prompts/customer_classifier/degraded.json --suite suites/customer_support.json --baseline main
+& $py -m sentinelqa compare --run <run-id> --baseline main
+```
+
+Exit codes: `0` pass or improvement (without `--baseline`: every case executed), `1` regression, `2` inconclusive or execution errors, `3` usage, input or unexpected error. File formats and privacy behaviour are in [methodology](docs/evaluation_methodology.md). Datasets and prompts are stored in the database in plaintext.
+
 ## Why LLM regression detection matters
 
 Model output can change when prompts, models, retrieval data, or application code changes. Conventional unit tests rarely catch changes in correctness, groundedness, safety, latency, or cost. SentinelQA is intended to make those changes reproducible and reviewable through versioned evaluation runs and CI quality gates.
@@ -29,7 +50,7 @@ Supporting scope includes category analysis, dataset drift, historical tracking,
 
 ## Architecture overview
 
-Entry points call shared services, which use immutable domain models, a provider layer with budget and retry controls, and SQLAlchemy storage. The evaluation engine that ties them together is not built yet. See [architecture](docs/architecture.md).
+The CLI calls shared services, which combine immutable domain models, deterministic evaluators, a provider layer with budget and retry controls, and SQLAlchemy storage. See [architecture](docs/architecture.md).
 
 ## Technology stack
 
@@ -89,11 +110,14 @@ Secrets are environment supplied, never logged, and excluded from Git and Docker
 
 ## Development status
 
-The foundation is in place: versioned domain models, provider controls, persistence with migrations and run records. **SentinelQA cannot yet run an evaluation.** See the [roadmap](docs/development_roadmap.md).
+SentinelQA runs deterministic evaluations, stores them, compares a run with a baseline and writes JSON and HTML reports. Verdicts are **threshold-based**; no statistical testing exists yet. See the [roadmap](docs/development_roadmap.md) and [methodology](docs/evaluation_methodology.md).
 
 ## Known limitations
 
-- No evaluators, regression detection, reports, dashboard or quality gates yet.
-- PII redaction is not implemented; response content is not stored by default.
+- No statistical significance, confidence intervals or per-category gating yet.
+- No LLM judge, hallucination, semantic or security checks, and no PII redaction.
+- No dashboard, and the API offers only a health check.
+- The demo uses a scripted mock, not a language model.
 - The Groq adapter is tested only against a fake client.
 - The Docker image and GitHub Actions workflows have not been run.
+- The demo runs from a source checkout only. The Docker image is the API server and deliberately leaves out datasets, prompts and suites.

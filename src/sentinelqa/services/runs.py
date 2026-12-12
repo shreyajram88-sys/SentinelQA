@@ -1,9 +1,11 @@
 """Run lifecycle. Executing evaluators is Phase 2."""
 
+import hashlib
 import uuid
 from datetime import UTC, datetime
 
 from sentinelqa.core.exceptions import ConflictError
+from sentinelqa.domain.evaluation import RunMetrics
 from sentinelqa.domain.runs import CaseResult, RunConfig, RunRecord, RunStatus
 from sentinelqa.services.ports import RunRepository
 
@@ -45,6 +47,9 @@ class RunService:
         """Persist a case result; response text and score detail are dropped unless enabled."""
         if self._runs.get(run_id).status is not RunStatus.RUNNING:
             raise ConflictError("results can only be recorded on a running run")
+        if result.generation.ok:
+            digest = hashlib.sha256(result.generation.text.encode("utf-8")).hexdigest()
+            result = result.model_copy(update={"output_sha256": digest})
         if not self._store_content:
             result = result.model_copy(
                 update={
@@ -53,6 +58,9 @@ class RunService:
                 }
             )
         self._runs.add_case_result(run_id, result)
+
+    def set_metrics(self, run_id: str, metrics: RunMetrics) -> None:
+        self._runs.set_metrics(run_id, metrics.model_dump(mode="json"))
 
     def results(self, run_id: str) -> list[CaseResult]:
         return self._runs.case_results(run_id)

@@ -23,6 +23,10 @@ class DatasetVersion(FrozenModel):
 
     name: str = Field(min_length=1, max_length=200)
     cases: tuple[TestCase, ...] = Field(min_length=1)
+    # Descriptive only: not part of the content hash.
+    version: str | None = None
+    description: str | None = None
+    metadata: JsonObject = Field(default_factory=dict, validate_default=True)
 
     @field_validator("cases")
     @classmethod

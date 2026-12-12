@@ -5,6 +5,8 @@
 ```
 entry points   api/  cli/  dashboard/ (planned)
                         |
+workflows        workflows.py, loading.py
+                        |
 composition      bootstrap.py
                         |
 services         services/   (catalog, runs; depends on ports, not on SQLAlchemy)
@@ -14,7 +16,7 @@ domain           domain/     pure immutable models and hashing
 adapters         providers/  budgets/      storage/
 ```
 
-Dependency rule: `domain/` imports only `core.exceptions` and Pydantic. `services/` imports
+Dependency rule: `domain/` imports only `core.exceptions` and Pydantic. `engine/` works on domain objects and the provider contract, with no storage access. `services/` imports
 `domain/` and its own repository protocols (`services/ports.py`). `bootstrap.py` is the only
 place that wires services to concrete storage.
 
@@ -23,14 +25,17 @@ place that wires services to concrete storage.
 | Package | State |
 |---|---|
 | `core/` | Settings, logging, exceptions, secret masking |
-| `domain/` | Dataset, prompt, generation and run models |
+| `domain/` | Dataset, prompt, generation, run, suite and comparison models |
 | `providers/` | Contract, mock, Groq adapter, resilient wrapper, factory |
 | `budgets/` | Request, token and cost budget; rate limiter; cost estimate |
-| `services/` | Catalog and run lifecycle |
+| `engine/` | Evaluators, runner, metrics, compatibility checks, threshold detector |
+| `services/` | Catalog, run lifecycle, evaluation and baselines |
+| `loading.py`, `workflows.py` | Strict file loading; file-to-report workflows |
+| `reporting/` | JSON and HTML reports |
 | `storage/` | SQLAlchemy models, repositories, Alembic migrations |
 | `api/` | Liveness route only |
-| `cli/` | `db upgrade` only |
-| `engine/`, `evaluation/`, `security/`, `human_review/`, `observability/`, `reporting/`, `alerts/`, `dashboard/` | Placeholders for planned features |
+| `cli/` | `db upgrade`, `run`, `compare`, `demo` |
+| `evaluation/`, `security/`, `human_review/`, `observability/`, `alerts/`, `dashboard/`, rest of `engine/` | Placeholders for planned features |
 
 ## Versioning and reproducibility
 
@@ -55,8 +60,9 @@ been tested. Apply migrations with `python -m sentinelqa db upgrade`. Response t
 detail are not stored unless `STORE_RESPONSE_CONTENT=true`. Datasets and prompts are stored in
 full, so keep sensitive data out of them until PII redaction exists.
 
-## Data flow (planned)
+## Data flow
 
-An entry point selects dataset and prompt versions; the Phase 2 runner renders each case, calls
-the provider, applies evaluators, records results and compares them with a baseline. Reporting
-and CI gates consume the stored run.
+`workflows.py` loads the files and builds the provider. `EvaluationService` registers the
+dataset and prompt, records the run, lets `engine/runner.py` execute every case, stores each
+result and the metrics, and on request compares the run with a baseline. Reports are built
+from the stored records.
