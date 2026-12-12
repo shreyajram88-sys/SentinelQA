@@ -1,0 +1,35 @@
+name: evaluation-foundation
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "prompts/**"
+      - "datasets/golden/**"
+      - "engine/**"
+permissions:
+  contents: read
+jobs:
+  mock-evaluation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements-dev.txt
+      # Phase 0 has no regression runner; run deterministic unit suite only.
+      - run: pytest
+  live-groq-placeholder:
+    if: ${{ github.event_name == 'workflow_dispatch' && vars.ENABLE_LIVE_GROQ_EVALUATION == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+    steps:
+      - name: Check explicit live configuration without displaying credentials
+        run: |
+          if [ -z "${GROQ_API_KEY:-}" ] || [ -z "${GROQ_MODEL:-}" ]; then
+            echo "Live Groq evaluation was not configured; skipping."
+          else
+            echo "Live Groq evaluation is not implemented in Phase 0. No request was sent."
+          fi
