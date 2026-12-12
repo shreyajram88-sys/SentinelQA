@@ -1,13 +1,16 @@
 """Evaluation suite, metric and comparison models."""
 
+from enum import StrEnum
 from typing import Self
 
 from pydantic import Field, model_validator
 
 from sentinelqa.domain.base import FrozenModel, JsonObject
 from sentinelqa.domain.runs import Verdict
+from sentinelqa.domain.statistics import Exclusion, Interval
 
-THRESHOLD_METHOD = "threshold"
+# practical thresholds, confirmed by an exact McNemar test on paired cases
+COMPARISON_METHOD = "paired_threshold"
 
 
 class EvaluatorSpec(FrozenModel):
@@ -80,18 +83,73 @@ class MetricDelta(FrozenModel):
     regressed: bool
 
 
+class Classification(StrEnum):
+    """Why a comparison got its verdict, in more detail than the verdict itself."""
+
+    REGRESSION = "regression"
+    SIGNIFICANT_IMPROVEMENT = "significant_improvement"
+    NO_MEANINGFUL_CHANGE = "no_meaningful_change"  # not a claim of equivalence
+    INCONCLUSIVE = "inconclusive"
+    INSUFFICIENT_DATA = "insufficient_data"
+    INVALID_COMPARISON = "invalid_comparison"
+
+
+class MetricTest(FrozenModel):
+    """Paired evidence for one metric. `difference` is candidate minus baseline."""
+
+    metric: str
+    pairs: int
+    difference: float
+    interval: Interval
+    p_value: float
+    adjusted_p_value: float
+    worst_case_difference: float  # if every excluded case had gone against the candidate
+
+
+class CategoryResult(FrozenModel):
+    category: str
+    pairs: int
+    excluded: int
+    baseline_rate: float | None = None
+    candidate_rate: float | None = None
+    difference: float | None = None
+    p_value: float | None = None
+    adjusted_p_value: float | None = None
+
+
+class DriftSummary(FrozenModel):
+    """How two dataset versions differ. Case ids and category counts only, never content."""
+
+    added: tuple[str, ...] = ()
+    removed: tuple[str, ...] = ()
+    changed: tuple[str, ...] = ()
+    baseline_categories: dict[str, int]
+    candidate_categories: dict[str, int]
+
+
+class Analysis(FrozenModel):
+    classification: Classification
+    significance_level: float
+    paired_cases: int = 0
+    excluded: tuple[Exclusion, ...] = ()
+    metrics: tuple[MetricTest, ...] = ()
+    categories: tuple[CategoryResult, ...] = ()
+    drift: DriftSummary | None = None
+
+
 class Comparison(FrozenModel):
     baseline_name: str
     baseline_run_id: str
     candidate_run_id: str
     verdict: Verdict
-    method: str = THRESHOLD_METHOD
+    method: str = COMPARISON_METHOD
     inconclusive_causes: tuple[str, ...] = ()
     reasons: tuple[str, ...] = ()
     deltas: tuple[MetricDelta, ...] = ()
     newly_failing: tuple[str, ...] = ()
     newly_passing: tuple[str, ...] = ()
     policy: RegressionPolicy
+    analysis: Analysis | None = None  # stored with the comparison; not part of reports yet
 
 
 class Baseline(FrozenModel):

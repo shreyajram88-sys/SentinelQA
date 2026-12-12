@@ -21,8 +21,8 @@
 | P0 Golden dataset management and versioning | Partial: load, validate, hash, store; no listing, import or export commands |
 | P0 Prompt registry and versioning | Partial: load, hash, store; no listing or history commands |
 | P0 Baseline comparison | Implemented |
-| P0 Regression detection | Implemented, threshold-based |
-| P0 Statistical testing | Planned, Phase 3 |
+| P0 Regression detection | Implemented: tolerances confirmed by paired tests |
+| P0 Statistical testing | Implemented (McNemar, Newcombe, Holm, bootstrap); not yet in reports or suite settings |
 | P0 CI/CD quality gates | Partial: written, never run on GitHub; one prompt, mock provider |
 | P0 HTML and JSON reports | Implemented |
 | P1 Hallucination detection | Planned, Phase 4 |

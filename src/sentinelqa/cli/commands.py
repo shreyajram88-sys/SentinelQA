@@ -162,7 +162,7 @@ def _print_run(run: RunRecord) -> None:
 
 
 def _print_comparison(comparison: Comparison) -> None:
-    print(f"  VERDICT (threshold-based): {comparison.verdict.value.upper()}")
+    print(f"  VERDICT: {comparison.verdict.value.upper()}")
     for reason in comparison.reasons:
         print(f"    - {reason}")
     if comparison.newly_failing:

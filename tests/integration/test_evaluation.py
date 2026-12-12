@@ -157,23 +157,23 @@ def test_crash_marks_the_run_failed(services: Services, monkeypatch: pytest.Monk
     ("before", "after", "verdict"),
     [
         (0, 0, Verdict.PASS),
-        (0, 4, Verdict.REGRESSION),
-        (4, 0, Verdict.IMPROVEMENT),
+        (0, 6, Verdict.REGRESSION),  # six one-way changes are the minimum for p < 0.05
+        (6, 0, Verdict.IMPROVEMENT),
     ],
 )
 def test_verdicts(services: Services, before: int, after: int, verdict: Verdict) -> None:
     baseline(services, before)
     run = services.evaluation.run(dataset(), PROMPT, suite(), answering(after))
     comparison = services.evaluation.compare(run.run_id, "main")
-    assert comparison.verdict is verdict and comparison.method == "threshold"
+    assert comparison.verdict is verdict and comparison.method == "paired_threshold"
     assert comparison.deltas and comparison.reasons
     assert services.evaluation.comparisons(run.run_id) == [comparison]
     if verdict is Verdict.REGRESSION:
-        assert comparison.newly_failing == ("c00", "c01", "c02", "c03")
+        assert comparison.newly_failing == ("c00", "c01", "c02", "c03", "c04", "c05")
         assert {d.metric for d in comparison.deltas if d.regressed} == {"pass_rate", "exact"}
 
 
-@pytest.mark.parametrize(("drop", "verdict"), [(0.2, Verdict.PASS), (0.19, Verdict.REGRESSION)])
+@pytest.mark.parametrize(("drop", "verdict"), [(0.2, Verdict.PASS), (0.19, Verdict.INCONCLUSIVE)])
 def test_thresholds_are_configurable(services: Services, drop: float, verdict: Verdict) -> None:
     baseline(services)
     policy = RegressionPolicy(max_pass_rate_drop=drop, max_metric_drop=drop)
@@ -184,7 +184,7 @@ def test_thresholds_are_configurable(services: Services, drop: float, verdict: V
 def test_per_metric_threshold_override(services: Services) -> None:
     baseline(services)
     policy = RegressionPolicy(max_pass_rate_drop=1, metric_max_drop={"exact": 0})
-    run = services.evaluation.run(dataset(), PROMPT, suite(policy), answering(1))
+    run = services.evaluation.run(dataset(), PROMPT, suite(policy), answering(6))
     comparison = services.evaluation.compare(run.run_id, "main")
     assert [d.metric for d in comparison.deltas if d.regressed] == ["exact"]
 

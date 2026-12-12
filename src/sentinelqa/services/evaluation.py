@@ -120,12 +120,17 @@ class EvaluationService:
             self._runs.results(baseline.run_id),
             self._runs.results(candidate.run_id),
             self._policy(candidate),
+            baseline_dataset=self._dataset(baseline),
+            candidate_dataset=self._dataset(candidate),
         )
         self._comparisons.add_comparison(comparison)
         return comparison
 
     def comparisons(self, run_id: str) -> list[Comparison]:
         return self._comparisons.comparisons(run_id)
+
+    def _dataset(self, run: RunRecord) -> DatasetVersion:
+        return self._catalog.dataset(run.config.dataset_name, run.config.dataset_hash)
 
     @staticmethod
     def _policy(run: RunRecord) -> RegressionPolicy:
