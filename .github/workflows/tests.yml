@@ -14,9 +14,12 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install --no-deps -e .
       - run: python -c "import sqlalchemy, alembic, sklearn.cluster, scipy.stats, groq"
       - run: ruff check .
       - run: ruff format --check .
-      - run: mypy app core providers scripts tests
+      - run: mypy
+      - run: python -m sentinelqa db upgrade
+      - run: alembic check
       - run: pytest --cov --cov-report=term-missing
 
