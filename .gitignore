@@ -1,0 +1,31 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local data and generated artifacts
+data/
+datasets/generated/*
+!datasets/generated/.gitkeep
+*.db
+*.sqlite*
+reports/
+
+# Editors and OS
+.idea/
+.DS_Store
+Thumbs.db
+.mypy_cache/
