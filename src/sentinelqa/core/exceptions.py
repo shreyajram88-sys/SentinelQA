@@ -23,3 +23,14 @@ class IntegrityError(SentinelQAError):
 
 class PromptRenderError(SentinelQAError):
     """Raised when a prompt template cannot be rendered from the given inputs."""
+
+
+class LoadError(SentinelQAError):
+    """Raised when a dataset, prompt or suite file is missing or invalid."""
+
+
+class EvaluatorError(SentinelQAError):
+    """Raised for invalid evaluator configuration or unusable case data.
+
+    Messages must never contain model output.
+    """

@@ -8,5 +8,6 @@
 - Restrict logs to operational metadata; avoid raw prompts, responses, and credentials by default.
 - Apply request, token, concurrency, and retry budgets to prevent runaway usage.
 - Review and update pinned dependency ranges through normal dependency maintenance before production use.
-- Model response text is not persisted unless `STORE_RESPONSE_CONTENT=true`.
+- Model response text is not persisted unless `STORE_RESPONSE_CONTENT=true`. Datasets and
+  prompts are stored in plaintext; see [methodology](evaluation_methodology.md#privacy).
 - Provider error messages are sanitized and never include request content.

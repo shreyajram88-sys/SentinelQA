@@ -1,0 +1,132 @@
+"""The single entry point for running and comparing evaluations."""
+
+from pydantic import ValidationError
+
+from sentinelqa.core.exceptions import ConflictError
+from sentinelqa.core.git import current_commit
+from sentinelqa.domain.datasets import DatasetVersion
+from sentinelqa.domain.evaluation import (
+    Baseline,
+    Comparison,
+    EvaluationSuite,
+    RegressionPolicy,
+    RunMetrics,
+)
+from sentinelqa.domain.generation import GenerationRequest, Message
+from sentinelqa.domain.prompts import PromptVersion
+from sentinelqa.domain.runs import RunConfig, RunRecord, RunStatus
+from sentinelqa.engine.evaluator import build_evaluators
+from sentinelqa.engine.regression_detector import compare
+from sentinelqa.engine.runner import DEFAULT_MAX_TOKENS, execute
+from sentinelqa.engine.scoring import compute_metrics
+from sentinelqa.providers.base import LLMProvider
+from sentinelqa.services.catalog import CatalogService
+from sentinelqa.services.ports import ComparisonRepository
+from sentinelqa.services.runs import RunService
+
+_PARAMETERS = {"temperature", "max_tokens"}
+
+
+class EvaluationService:
+    def __init__(
+        self, catalog: CatalogService, runs: RunService, comparisons: ComparisonRepository
+    ) -> None:
+        self._catalog = catalog
+        self._runs = runs
+        self._comparisons = comparisons
+
+    def run(
+        self,
+        dataset: DatasetVersion,
+        prompt: PromptVersion,
+        suite: EvaluationSuite,
+        provider: LLMProvider,
+        *,
+        seed: int | None = None,
+        workers: int = 1,
+    ) -> RunRecord:
+        """Execute every case, persist the results and return the completed run."""
+        evaluators = build_evaluators(suite.evaluators)  # fail before creating a run
+        unknown = set(prompt.parameters) - _PARAMETERS
+        if unknown:
+            raise ConflictError(f"unsupported prompt parameters: {sorted(unknown)}")
+        try:
+            request = GenerationRequest.model_validate(
+                {
+                    "messages": [Message(role="user", content="")],
+                    "max_tokens": DEFAULT_MAX_TOKENS,
+                    **prompt.parameters,
+                    "seed": seed,
+                }
+            )
+        except ValidationError:
+            raise ConflictError("prompt parameters have invalid values") from None
+        self._catalog.register_dataset(dataset)
+        self._catalog.register_prompt(prompt)
+        run = self._runs.create(
+            RunConfig(
+                dataset_name=dataset.name,
+                dataset_hash=dataset.content_hash,
+                dataset_version=dataset.version,
+                prompt_name=prompt.name,
+                prompt_hash=prompt.content_hash,
+                prompt_version=prompt.version,
+                suite_name=suite.name,
+                provider=provider.name,
+                model=provider.resolve_model(request),
+                evaluators=tuple(e.ref for e in evaluators),
+                parameters={"temperature": request.temperature, "max_tokens": request.max_tokens},
+                seed=seed,
+                policy=suite.policy.model_dump(mode="json"),
+                git_commit=current_commit(),
+            )
+        )
+        self._runs.transition(run.run_id, RunStatus.RUNNING)
+        try:
+            results = []
+            for result in execute(dataset, prompt, provider, evaluators, request, workers=workers):
+                self._runs.record(run.run_id, result)
+                results.append(result)
+            metrics = compute_metrics(results, [spec.id for spec in suite.evaluators])
+            self._runs.set_metrics(run.run_id, metrics)
+        except BaseException:
+            self._runs.transition(run.run_id, RunStatus.FAILED)
+            raise
+        return self._runs.transition(run.run_id, RunStatus.COMPLETED)
+
+    def set_baseline(self, name: str, run_id: str, *, replace: bool = False) -> Baseline:
+        """Only a completed run whose errors are within its own policy can be a baseline."""
+        run = self._runs.get(run_id)
+        if run.status is not RunStatus.COMPLETED or run.metrics is None:
+            raise ConflictError("only a completed run can become a baseline")
+        metrics = RunMetrics.model_validate(run.metrics)
+        if metrics.error_rate > self._policy(run).max_error_rate:
+            raise ConflictError("a run with execution errors cannot become a baseline")
+        baseline = Baseline(name=name, run_id=run_id)
+        self._comparisons.set_baseline(baseline, replace=replace)
+        return baseline
+
+    def baseline(self, name: str) -> Baseline:
+        return self._comparisons.get_baseline(name)
+
+    def compare(self, run_id: str, baseline_name: str) -> Comparison:
+        """Compare under the candidate run's recorded policy and persist the outcome."""
+        reference = self._comparisons.get_baseline(baseline_name)
+        baseline, candidate = self._runs.get(reference.run_id), self._runs.get(run_id)
+        comparison = compare(
+            reference,
+            baseline,
+            candidate,
+            self._runs.results(baseline.run_id),
+            self._runs.results(candidate.run_id),
+            self._policy(candidate),
+        )
+        self._comparisons.add_comparison(comparison)
+        return comparison
+
+    def comparisons(self, run_id: str) -> list[Comparison]:
+        return self._comparisons.comparisons(run_id)
+
+    @staticmethod
+    def _policy(run: RunRecord) -> RegressionPolicy:
+        return RegressionPolicy.model_validate(run.config.model_dump(mode="json")["policy"])

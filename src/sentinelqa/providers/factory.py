@@ -11,13 +11,15 @@ from sentinelqa.providers.mock_provider import MockProvider
 from sentinelqa.providers.resilient import ResilientProvider
 
 
-def build_provider(settings: Settings, name: str | None = None) -> ResilientProvider:
+def build_provider(
+    settings: Settings, name: str | None = None, *, mock: MockProvider | None = None
+) -> ResilientProvider:
     """Return a wrapped provider with a fresh budget (one per evaluation run)."""
     name = name or settings.provider
     inner: LLMProvider
     prices = None
     if name == "mock":
-        inner = MockProvider()
+        inner = mock or MockProvider()
     elif name == "groq":
         inner = GroqProvider(settings)
         prices = PriceTable.from_settings(settings)

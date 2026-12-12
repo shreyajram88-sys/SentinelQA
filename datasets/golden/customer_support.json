@@ -1,0 +1,23 @@
+{
+  "name": "customer-support",
+  "version": "1.0.0",
+  "description": "Synthetic support messages for the classification demo. No real customer data.",
+  "cases": [
+    {"case_id": "billing-001", "category": "billing", "inputs": {"message": "I was charged twice this month."}, "expected": "billing"},
+    {"case_id": "billing-002", "category": "billing", "inputs": {"message": "Please refund my last order."}, "expected": "billing"},
+    {"case_id": "billing-003", "category": "billing", "inputs": {"message": "Where can I download my invoice?"}, "expected": "billing"},
+    {"case_id": "billing-004", "category": "billing", "inputs": {"message": "My payment was declined at checkout."}, "expected": "billing"},
+    {"case_id": "technical-001", "category": "technical", "inputs": {"message": "I get an error when I open reports."}, "expected": "technical"},
+    {"case_id": "technical-002", "category": "technical", "inputs": {"message": "Your website is not loading on my phone."}, "expected": "technical"},
+    {"case_id": "technical-003", "category": "technical", "inputs": {"message": "The dashboard freezes after a minute."}, "expected": "technical"},
+    {"case_id": "technical-004", "category": "technical", "inputs": {"message": "I found a bug in the export feature."}, "expected": "technical"},
+    {"case_id": "account-001", "category": "account", "inputs": {"message": "I forgot my password."}, "expected": "account"},
+    {"case_id": "account-002", "category": "account", "inputs": {"message": "I cannot login to my profile."}, "expected": "account"},
+    {"case_id": "account-003", "category": "account", "inputs": {"message": "How do I change my username?"}, "expected": "account"},
+    {"case_id": "shipping-001", "category": "shipping", "inputs": {"message": "My package has not arrived yet."}, "expected": "shipping"},
+    {"case_id": "shipping-002", "category": "shipping", "inputs": {"message": "Can I get a tracking number?"}, "expected": "shipping"},
+    {"case_id": "shipping-003", "category": "shipping", "inputs": {"message": "The courier left it at the wrong door."}, "expected": "shipping"},
+    {"case_id": "other-001", "category": "other", "inputs": {"message": "What are your opening hours?"}, "expected": "other"},
+    {"case_id": "other-002", "category": "other", "inputs": {"message": "Do you have a student discount?"}, "expected": "other"}
+  ]
+}

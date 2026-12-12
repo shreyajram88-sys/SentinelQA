@@ -1,0 +1,10 @@
+{
+  "name": "customer-support",
+  "mock_behaviour": "keyword_classifier",
+  "evaluators": [
+    {"id": "label_exact", "type": "exact_match", "config": {"case_sensitive": false}},
+    {"id": "known_label", "type": "regex", "config": {"pattern": "billing|technical|account|shipping|other", "full_match": true}},
+    {"id": "one_word", "type": "length", "config": {"min_words": 1, "max_words": 1}}
+  ],
+  "policy": {"max_pass_rate_drop": 0.05, "max_metric_drop": 0.05, "min_cases": 10, "max_error_rate": 0.0}
+}

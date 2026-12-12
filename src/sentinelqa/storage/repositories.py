@@ -1,7 +1,7 @@
 """SQLAlchemy implementations of the service-layer repository ports."""
 
 from datetime import UTC, datetime
-from typing import cast
+from typing import Any, cast
 
 from sqlalchemy import Engine, select
 from sqlalchemy.exc import IntegrityError as SQLIntegrityError
@@ -9,10 +9,13 @@ from sqlalchemy.orm import Session
 
 from sentinelqa.core.exceptions import ConflictError, IntegrityError, NotFoundError
 from sentinelqa.domain.datasets import DatasetVersion
+from sentinelqa.domain.evaluation import Baseline, Comparison
 from sentinelqa.domain.prompts import PromptVersion
 from sentinelqa.domain.runs import CaseResult, RunConfig, RunRecord, RunStatus
 from sentinelqa.storage.models import (
+    BaselineRow,
     CaseResultRow,
+    ComparisonRow,
     DatasetVersionRow,
     EvaluationRunRow,
     PromptVersionRow,
@@ -127,6 +130,7 @@ class SqlRunRepository:
                 status=RunStatus(row.status),
                 created_at=_utc(row.created_at),
                 completed_at=_utc(row.completed_at) if row.completed_at else None,
+                metrics=row.metrics,
             )
 
     def set_status(
@@ -136,6 +140,11 @@ class SqlRunRepository:
             row = self._row(session, run_id)
             row.status = status.value
             row.completed_at = completed_at
+            session.commit()
+
+    def set_metrics(self, run_id: str, metrics: dict[str, Any]) -> None:
+        with Session(self._engine) as session:
+            self._row(session, run_id).metrics = metrics
             session.commit()
 
     def add_case_result(self, run_id: str, result: CaseResult) -> None:
@@ -166,3 +175,49 @@ class SqlRunRepository:
         if row is None:
             raise NotFoundError(f"run not found: {run_id}")
         return row
+
+
+class SqlComparisonRepository:
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def set_baseline(self, baseline: Baseline, *, replace: bool) -> None:
+        with Session(self._engine) as session:
+            row = session.get(BaselineRow, baseline.name)
+            if row is not None and not replace:
+                raise ConflictError(f"baseline already exists: {baseline.name}")
+            if row is None:
+                row = BaselineRow(name=baseline.name)
+                session.add(row)
+            row.run_id = baseline.run_id
+            row.created_at = datetime.now(UTC)
+            session.commit()
+
+    def get_baseline(self, name: str) -> Baseline:
+        with Session(self._engine) as session:
+            row = session.get(BaselineRow, name)
+            if row is None:
+                raise NotFoundError(f"baseline not found: {name}")
+            return Baseline(name=row.name, run_id=row.run_id)
+
+    def add_comparison(self, comparison: Comparison) -> None:
+        with Session(self._engine) as session:
+            session.add(
+                ComparisonRow(
+                    baseline_run_id=comparison.baseline_run_id,
+                    candidate_run_id=comparison.candidate_run_id,
+                    verdict=comparison.verdict.value,
+                    payload=comparison.model_dump(mode="json"),
+                    created_at=datetime.now(UTC),
+                )
+            )
+            session.commit()
+
+    def comparisons(self, candidate_run_id: str) -> list[Comparison]:
+        query = (
+            select(ComparisonRow)
+            .where(ComparisonRow.candidate_run_id == candidate_run_id)
+            .order_by(ComparisonRow.id)
+        )
+        with Session(self._engine) as session:
+            return [Comparison.model_validate(row.payload) for row in session.scalars(query)]
