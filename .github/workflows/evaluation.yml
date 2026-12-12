@@ -5,6 +5,7 @@ on:
     paths:
       - "prompts/**"
       - "datasets/golden/**"
+      - "suites/**"
       - "src/sentinelqa/**"
 permissions:
   contents: read
@@ -13,13 +14,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the gate reads the base revision
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pip install --no-deps -e .
-      # Phase 0 has no regression runner; run deterministic unit suite only.
       - run: pytest
+      # Self-test: the engine must still detect the known-bad prompt.
+      - run: python -m sentinelqa demo
+      # Quality gate: exit 1 (regression), 2 (inconclusive) or 3 (error) fails the job.
+      - name: Compare the prompt with the base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/prompt_gate.sh "$BASE_SHA"
   live-groq-placeholder:
     if: ${{ github.event_name == 'workflow_dispatch' && vars.ENABLE_LIVE_GROQ_EVALUATION == 'true' }}
     runs-on: ubuntu-latest
@@ -32,5 +42,5 @@ jobs:
           if [ -z "${GROQ_API_KEY:-}" ] || [ -z "${GROQ_MODEL:-}" ]; then
             echo "Live Groq evaluation was not configured; skipping."
           else
-            echo "Live Groq evaluation is not implemented in Phase 0. No request was sent."
+            echo "Live Groq evaluation is not wired into CI. No request was sent."
           fi

@@ -1,1 +1,1 @@
-"""Evaluation report generation boundaries."""
+"""Evaluation report generation."""

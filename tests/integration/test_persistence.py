@@ -1,3 +1,4 @@
+import hashlib
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -6,6 +7,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import Engine, inspect, text
+from sqlalchemy.exc import OperationalError
 
 from sentinelqa.bootstrap import Services, build_services
 from sentinelqa.cli.commands import main
@@ -121,7 +123,9 @@ def test_content_is_stored_when_explicitly_enabled(settings: Settings, services:
     run = enabled.runs.create(config())
     enabled.runs.transition(run.run_id, RunStatus.RUNNING)
     enabled.runs.record(run.run_id, case_result())
-    assert enabled.runs.results(run.run_id) == [case_result()]
+    digest = hashlib.sha256(b"private answer").hexdigest()
+    expected = case_result().model_copy(update={"output_sha256": digest})
+    assert enabled.runs.results(run.run_id) == [expected]
     enabled.close()
 
 
@@ -144,3 +148,9 @@ def test_cli_upgrades_a_fresh_database(tmp_path: Path, monkeypatch: pytest.Monke
     finally:
         get_settings.cache_clear()
     assert (tmp_path / "nested" / "new.db").exists()
+
+
+def test_sql_errors_do_not_repeat_values(engine: Engine) -> None:
+    with pytest.raises(OperationalError) as caught, engine.connect() as connection:
+        connection.execute(text("insert into missing values (:v)"), {"v": "PRIVATE-TEXT"})
+    assert "PRIVATE-TEXT" not in str(caught.value)

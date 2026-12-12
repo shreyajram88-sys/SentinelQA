@@ -25,7 +25,8 @@ def create_database_engine(settings: Settings) -> Engine:
             "pool_timeout": settings.database_pool_timeout_seconds,
             "pool_pre_ping": True,
         }
-    engine = create_engine(url, **options)
+    # hide_parameters: error messages must not repeat dataset or response content.
+    engine = create_engine(url, hide_parameters=True, **options)
     if is_sqlite:
 
         @event.listens_for(engine, "connect")

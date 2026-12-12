@@ -57,3 +57,14 @@ def test_secret_fields_are_masked() -> None:
         "API_KEY": "[REDACTED]",
         "name": "y",
     }
+
+
+def test_non_string_inputs_render_as_json() -> None:
+    item = TestCase(case_id="a", inputs={"v": [1, 2], "b": True, "n": None, "o": {"k": "é"}})
+    prompt = PromptVersion(name="p", template="{{v}}|{{b}}|{{n}}|{{o}}")
+    assert prompt.render(item.inputs) == '[1, 2]|true|null|{"k": "é"}'
+
+
+def test_system_prompt_cannot_hold_placeholders() -> None:
+    with pytest.raises(ValidationError, match="system prompt"):
+        PromptVersion(name="p", template="t", system="Answer {{question}}")
