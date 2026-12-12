@@ -5,7 +5,7 @@ on:
     paths:
       - "prompts/**"
       - "datasets/golden/**"
-      - "engine/**"
+      - "src/sentinelqa/**"
 permissions:
   contents: read
 jobs:
@@ -17,6 +17,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install --no-deps -e .
       # Phase 0 has no regression runner; run deterministic unit suite only.
       - run: pytest
   live-groq-placeholder:

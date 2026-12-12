@@ -1,1 +1,3 @@
-# Customer classifier prompt fixture`n`nReserved for versioned example prompt assets. No prompt behavior is implemented in Phase 0.
+# Customer classifier prompt fixture
+
+Reserved for versioned example prompt assets. No example prompt has been added yet.

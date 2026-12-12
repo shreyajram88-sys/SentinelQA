@@ -29,7 +29,7 @@ Supporting scope includes category analysis, dataset drift, historical tracking,
 
 ## Architecture overview
 
-FastAPI and CLI entry points call a future orchestration engine. The engine will use provider interfaces, versioned prompt and dataset registries, deterministic metrics, optional Groq judging, and pluggable storage/reporting. SQLite is the initial local database target; SQLAlchemy boundaries are intended to permit PostgreSQL. See [architecture](docs/architecture.md).
+Entry points call shared services, which use immutable domain models, a provider layer with budget and retry controls, and SQLAlchemy storage. The evaluation engine that ties them together is not built yet. See [architecture](docs/architecture.md).
 
 ## Technology stack
 
@@ -37,7 +37,7 @@ Python 3.13, Pydantic Settings, FastAPI/Uvicorn, Groq (optional at runtime), SQL
 
 ## Repository structure
 
-`app/` contains API, CLI, and dashboard entry points; `core/` owns config, logging, and security primitives; `engine/`, `evaluation/`, and `providers/` contain the evaluation boundaries; `registry/` and `storage/` own versioning and persistence; `observability/`, `security/`, `human_review/`, `reporting/`, `alerts/`, and `budgets/` are planned supporting subsystems. `tests/`, `docs/`, `.github/`, and `scripts/` hold verification, design records, CI, and local utilities.
+The application is one package in `src/sentinelqa/`. `tests/`, `docs/`, `datasets/`, `prompts/`, `scripts/` and `.github/` hold verification, documentation, inputs and CI. Package-by-package status is in [architecture](docs/architecture.md).
 
 ## Windows setup
 
@@ -48,10 +48,11 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements-dev.txt
+python -m pip install --no-deps -e .
 Copy-Item .env.example .env
 ```
 
-If PowerShell execution policy blocks activation, do not change system policy; invoke `.venv\Scripts\python.exe` directly instead. On Windows machines with Smart App Control enabled, some unsigned compiled extensions (seen with SQLAlchemy and scikit-learn) may be blocked from loading with `An Application Control policy has blocked this file`.
+If PowerShell execution policy blocks activation, do not change system policy; invoke `.venv\Scripts\python.exe` directly instead. On Windows machines with Smart App Control enabled, some unsigned compiled extensions (seen with SQLAlchemy and scikit-learn) may be blocked from loading with `An Application Control policy has blocked this file`. SQLAlchemy and scikit-learn are pinned to releases verified to load.
 
 ## Configuration
 
@@ -59,20 +60,20 @@ Copy `.env.example` to `.env` and set only the values needed for your workflow. 
 
 ## Testing and linting
 
-With the project environment installed:
-
 ```powershell
-.venv\Scripts\python.exe -m pytest
-.venv\Scripts\ruff.exe check .
-.venv\Scripts\ruff.exe format --check .
+.venv\Scripts\python.exe -m pytest --cov
+.venv\Scripts\python.exe -m ruff check .
+.venv\Scripts\python.exe -m ruff format --check .
+.venv\Scripts\python.exe -m mypy
 ```
 
-Tests must use mocks and must not make external model calls.
+Tests block network connections and never call a model API.
 
 ## Run the health endpoint
 
 ```powershell
-.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+.venv\Scripts\python.exe -m sentinelqa db upgrade
+.venv\Scripts\python.exe -m uvicorn sentinelqa.api.main:app --reload
 Invoke-RestMethod http://127.0.0.1:8000/health
 ```
 
@@ -80,7 +81,7 @@ The liveness endpoint does not contact Groq or inspect downstream dependencies.
 
 ## Groq provider
 
-The Groq adapter is an optional hosted provider and requires `GROQ_API_KEY` only when instantiated for a live request. There is no paid-provider fallback. Retries, timeout, concurrency, request count, and token budget are configured centrally. Phase 0 makes no model requests.
+The mock provider is the default and needs no credentials. Set `PROVIDER=groq`, `GROQ_API_KEY` and `GROQ_MODEL` to use Groq. There is no paid-provider fallback. Retries, timeout, concurrency, rate, request, token and cost limits are configured in `.env`. Cost is reported only if you supply prices.
 
 ## Security practices
 
@@ -88,9 +89,11 @@ Secrets are environment supplied, never logged, and excluded from Git and Docker
 
 ## Development status
 
-Phase 0 establishes repository, configuration, provider/API interfaces, tests, CI, container scaffolding, and documentation. It does not implement the evaluation engine, regression gates, dashboard, migrations, or production deployment. No evaluation results or coverage claims are implied.
+The foundation is in place: versioned domain models, provider controls, persistence with migrations and run records. **SentinelQA cannot yet run an evaluation.** See the [roadmap](docs/development_roadmap.md).
 
 ## Known limitations
 
-Python is not currently available in the inspected shell, so a local virtual environment, dependency installation, pytest, Ruff, and runtime API verification could not be performed. Docker is also unavailable. These are environment limitations; Docker remains optional. Future evaluation and regression modules are explicitly pending.
-
+- No evaluators, regression detection, reports, dashboard or quality gates yet.
+- PII redaction is not implemented; response content is not stored by default.
+- The Groq adapter is tested only against a fake client.
+- The Docker image and GitHub Actions workflows have not been run.

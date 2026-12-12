@@ -1,1 +1,0 @@
-"""SentinelQA application entry points."""
