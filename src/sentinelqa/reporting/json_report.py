@@ -9,8 +9,8 @@ from sentinelqa.domain.runs import CaseResult, RunRecord
 
 SCHEMA_VERSION = 1
 METHOD_NOTE = (
-    "Verdicts are threshold-based. No statistical significance or confidence interval "
-    "has been computed."
+    "Verdicts are threshold-based and confirmed with exact McNemar tests on paired cases. "
+    "Confidence intervals are not shown in this report."
 )
 
 
@@ -29,7 +29,10 @@ def build_report(
         "method_note": METHOD_NOTE,
         "run": run.model_dump(mode="json"),
         "cases": [_case(result) for result in results],
-        "comparison": comparison.model_dump(mode="json") if comparison else None,
+        # `analysis` is left out so the report format does not change yet.
+        "comparison": (
+            comparison.model_dump(mode="json", exclude={"analysis"}) if comparison else None
+        ),
         "baseline": baseline.model_dump(mode="json") if baseline else None,
     }
 

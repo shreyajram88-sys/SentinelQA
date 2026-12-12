@@ -110,11 +110,11 @@ Secrets are environment supplied, never logged, and excluded from Git and Docker
 
 ## Development status
 
-SentinelQA runs deterministic evaluations, stores them, compares a run with a baseline and writes JSON and HTML reports. Verdicts are **threshold-based**; no statistical testing exists yet. See the [roadmap](docs/development_roadmap.md) and [methodology](docs/evaluation_methodology.md).
+SentinelQA runs deterministic evaluations, stores them, compares a run with a baseline and writes JSON and HTML reports. A regression needs a drop beyond the suite's tolerance and an exact McNemar test on paired cases. See the [roadmap](docs/development_roadmap.md) and [methodology](docs/evaluation_methodology.md).
 
 ## Known limitations
 
-- No statistical significance, confidence intervals or per-category gating yet.
+- Confidence intervals are not shown in reports yet; small datasets give weak statistical evidence.
 - No LLM judge, hallucination, semantic or security checks, and no PII redaction.
 - No dashboard, and the API offers only a health check.
 - The demo uses a scripted mock, not a language model.

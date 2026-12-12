@@ -38,23 +38,115 @@ evaluator problem). Errored cases are kept and never counted as quality failures
 `pass_rate = passed / (passed + failed)`; `error_rate = errored / total`; each evaluator also
 has its own pass rate.
 
-## Verdicts (threshold-based)
+## Verdicts
 
-Evaluated in this order:
+A regression needs **both** a drop beyond the policy's tolerance and statistical evidence
+(exact McNemar p ≤ 0.05 on paired cases). Every comparison also records a classification.
 
-1. **INCONCLUSIVE** if the runs are incompatible (dataset, evaluators, provider, model,
-   parameters or seed differ, or a run did not complete), either run exceeds `max_error_rate`
-   (default 0), fewer than `min_cases` (default 10) were evaluated, or a metric is missing.
-2. **REGRESSION** if any rate drops by more than its allowed amount (default 0.05, overridable
-   per evaluator with `metric_max_drop`).
-3. **IMPROVEMENT** if a rate rises by at least `min_improvement` (default 0.05).
-4. **PASS** otherwise.
+Checked in this order; the first that applies stops the comparison:
+
+| condition | classification | verdict |
+|---|---|---|
+| dataset, evaluators, provider, model, parameters or seed differ, a run did not complete, or results or a metric are unusable | `invalid_comparison` | INCONCLUSIVE |
+| a case has no result in one run | `insufficient_data` | INCONCLUSIVE |
+| either run exceeds `max_error_rate` | `insufficient_data` | INCONCLUSIVE |
+| fewer than `min_cases` cases evaluated **in both runs** | `insufficient_data` | INCONCLUSIVE |
+
+Otherwise, for the pass rate and each evaluator, and for the pass rate of each category:
+
+| condition | classification | verdict |
+|---|---|---|
+| drop beyond tolerance and significant | `regression` | REGRESSION |
+| drop beyond tolerance, not significant (pass rate and evaluators) | `inconclusive` | INCONCLUSIVE |
+| excluded cases could hide a drop beyond tolerance (see Errors) | `inconclusive` | INCONCLUSIVE |
+| rise of at least `min_improvement`, significant, nothing excluded | `significant_improvement` | IMPROVEMENT |
+| anything else | `no_meaningful_change` | PASS |
+
+- **Tolerances** are `max_pass_rate_drop` and `max_metric_drop` (default 0.05, per evaluator with
+  `metric_max_drop`). A significant drop inside the tolerance passes.
+- **Multiple tests.** The pass rate is the primary test and is not adjusted. All evaluator and
+  category p-values form **one** Holm family. A category with no paired case has no p-value and
+  is not a member; with a single category, none is (it repeats the pass rate).
+  Each p-value is two-sided and only drops count as regressions, so the chance of a false
+  regression when nothing changed is at most about 2.5% from the pass rate and 2.5% from the
+  family, 5% together. This assumes independent cases and one comparison: rerunning until a
+  result changes raises it. The price of one family is that each added evaluator or category
+  makes the others need more evidence.
+- **Categories** use `max_pass_rate_drop`. A drop that is not significant is only a warning,
+  because one case in a small category is a large percentage.
+- **Offsetting changes** (some cases newly failing while others newly pass) are reported as a
+  warning and do not change the verdict. An unchanged pass rate does not show unchanged
+  behaviour. A limit that blocks on churn is not available yet.
+- **Errors.** Errored cases are never counted as passes or failures. A run above
+  `max_error_rate` (default 0) stops the comparison; the rate is of the whole run, not of each
+  category. Within it, excluded cases are listed and block IMPROVEMENT. The pass rate, each
+  evaluator and each category are then INCONCLUSIVE if any of these holds, with shares taken
+  of **all** cases in that slice (paired plus excluded):
+  - no case in it could be paired;
+  - cases that passed before and have no candidate result exceed the tolerance, however many
+    other cases improved;
+  - the worst case exceeds the tolerance: an unknown baseline side counted as passed and an
+    unknown candidate side as failed.
+
+  One allowed error in a small category can therefore block. Rates shown in a comparison cover
+  paired cases only.
+- **PASS is not proof of equivalence.** When the confidence interval still allows a drop beyond
+  the tolerance, the verdict carries an `insufficient evidence` warning. With the default 5%
+  tolerance, identical results need about 73 cases to lose it.
+- **Dataset drift.** When datasets differ, added, removed and changed case ids and category
+  counts are recorded. Reports do not show this detail yet.
 
 The candidate run's suite supplies the policy, which is recorded with the run. Anyone who can
-edit a suite can therefore loosen the gate; review suite changes like code.
+edit a suite can therefore loosen the gate; review suite changes like code. The 0.05
+significance level is not configurable yet.
 
-These thresholds are practical tolerances. A difference on a small dataset may be noise;
-statistical testing is planned for Phase 3.
+## Compatibility and rollback
+
+- Current code reads comparisons stored by earlier versions.
+- Commit `57b3b09` cannot read comparisons written by current code: it rejects the added
+  `analysis` field. After rolling back to it, newer comparison records are unreadable.
+- Recomputing a stored pair of runs can give a different verdict than the one recorded then,
+  because the classification rules changed. Stored records keep their original verdict.
+- Report JSON keeps the same keys and `schema_version` 1, but meanings differ: `method` is
+  `paired_threshold`, `regressed` means a confirmed regression, comparison rates cover paired
+  cases, `inconclusive_causes` has new values and `reasons` includes warnings. The unchanged
+  version number is not a promise of the same meaning.
+- `scripts/prompt_gate.sh` relies on exit codes only. Other consumers of reports, stored
+  comparisons or command output have not been checked.
+
+## Paired statistics
+
+`engine/pairing.py` and `engine/statistics.py` analyse two runs case by case. Verdicts use the
+McNemar test, the Newcombe interval and Holm; the bootstrap is not used yet. Every difference is
+**candidate minus baseline**.
+
+**Pairing.** Results are matched on `case_id`; duplicate ids, conflicting categories and ids
+outside the given dataset are errors. A case that either run errored, did not record or did not
+score is left out of the 2x2 table and listed with what each side had. Rates cover only the
+remaining pairs, so check the exclusions before reading a higher rate as an improvement.
+
+| function | method |
+|---|---|
+| `mcnemar_exact` | two-sided exact McNemar: binomial test on the discordant pairs |
+| `newcombe_interval` | Newcombe (1998) square-and-add interval, method 10: Wilson intervals of both rates combined with a continuity-corrected phi |
+| `bootstrap_paired` | percentile bootstrap of the mean difference and relative change of latency, tokens or cost; 10,000 resamples of whole pairs, fixed seed |
+| `holm_adjust` | Holm step-down adjustment of a family of p-values |
+
+Assumptions and limits:
+
+- Cases are independent of each other and stand for the inputs you care about. A hand-picked
+  golden set supports conclusions about that set more than about production traffic.
+- McNemar tests only whether the two kinds of disagreement are equally likely. It needs at
+  least 6 disagreements in one direction to reach p < 0.05, however large the drop looks.
+  An exact test is conservative on small samples.
+- The interval is approximate. It and the test are computed separately and can disagree near
+  the boundary. The formulas follow the reference code of Fagerland et al. (R package
+  `contingencytables`); no published numeric example was checked.
+- Cache hits are excluded from latency and cost. Latency is that of the successful attempt and
+  excludes retries and waiting.
+- Below 10 pairs the bootstrap reports means only. On small or skewed samples its interval can
+  be too narrow, and identical differences give a zero-width interval, which is not certainty.
+- A relative interval is given only when every baseline value is positive.
 
 ## Exit codes and CI
 
