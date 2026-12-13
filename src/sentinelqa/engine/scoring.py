@@ -23,6 +23,8 @@ def compute_metrics(results: Sequence[CaseResult], evaluator_ids: Sequence[str])
     answered = [r.generation for r in results if r.generation.ok]
     tokens = [g.usage.total_tokens for g in answered if g.usage]
     costs = [g.estimated_cost_usd for g in answered if g.estimated_cost_usd is not None]
+    # A cache hit records no latency of its own: it says nothing about the model.
+    latencies = [g.latency_ms for g in answered if not g.cached]
     categories = [r.error_category or "" for r in results]
     return RunMetrics(
         total=total,
@@ -35,7 +37,7 @@ def compute_metrics(results: Sequence[CaseResult], evaluator_ids: Sequence[str])
         pass_rate=passed / (passed + failed) if passed + failed else None,
         error_rate=counts[CaseStatus.ERRORED] / total if total else 0.0,
         evaluator_pass_rates=rates,
-        mean_latency_ms=sum(g.latency_ms for g in answered) / len(answered) if answered else None,
+        mean_latency_ms=sum(latencies) / len(latencies) if latencies else None,
         total_tokens=sum(tokens) if answered and len(tokens) == len(answered) else None,
         estimated_cost_usd=sum(costs) if answered and len(costs) == len(answered) else None,
     )

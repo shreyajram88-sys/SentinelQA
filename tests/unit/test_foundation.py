@@ -1,9 +1,10 @@
 """Unit tests for configuration, schemas, providers, logging, and app import."""
 
+import asyncio
 import logging
 
+import httpx
 import pytest
-from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from sentinelqa.api.main import app
@@ -42,7 +43,14 @@ def test_health_schema_rejects_unknown_fields() -> None:
 
 
 def test_app_import_and_lightweight_health_endpoint() -> None:
-    response = TestClient(app).get("/health")
+    async def get_health() -> httpx.Response:
+        # The app is called in process, without a server. Starlette's TestClient does the same
+        # but warns that its use of httpx is deprecated in favour of a package we do not install.
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            return await client.get("/health")
+
+    response = asyncio.run(get_health())
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "service": "SentinelQA"}
 
