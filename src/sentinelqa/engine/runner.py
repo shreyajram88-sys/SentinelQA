@@ -1,7 +1,8 @@
 """Execute every case of a dataset. No case is ever dropped."""
 
-from collections.abc import Iterator, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Generator, Sequence
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from itertools import islice
 
 from sentinelqa.core.exceptions import EvaluatorError, PromptRenderError
 from sentinelqa.domain.datasets import DatasetVersion, TestCase
@@ -27,14 +28,47 @@ def execute(
     parameters: GenerationRequest,
     *,
     workers: int = 1,
-) -> Iterator[CaseResult]:
-    """Yield results in dataset order. `parameters` supplies model settings, not messages."""
+) -> Generator[CaseResult]:
+    """Yield each result as soon as it is ready, so a slow case holds nothing else back.
+
+    The order is that of completion: a caller that needs dataset order sorts the results.
+    `parameters` supplies model settings, not messages.
+
+    Cases are submitted in dataset order, and at most `workers` of them are ever submitted and
+    not yet kept by the caller. A replacement is submitted only when the caller asks for the next
+    result, so a caller that stops (a failed write, an interrupt) pays for no further cases.
+    Close the generator to stop: queued cases are cancelled, and cases already running are waited
+    for and their results discarded.
+    """
 
     def one(case: TestCase) -> CaseResult:
         return _run_case(case, prompt, provider, evaluators, parameters)
 
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        yield from pool.map(one, dataset.cases)
+    waiting = enumerate(dataset.cases)
+    pool = ThreadPoolExecutor(max_workers=workers)
+    running: dict[Future[CaseResult], int] = {}  # each with its position in the dataset
+
+    def submit(count: int) -> None:
+        for position, case in islice(waiting, count):
+            running[pool.submit(one, case)] = position
+
+    def broken(future: Future[CaseResult]) -> bool:
+        return future.done() and future.exception() is not None
+
+    try:
+        submit(workers)
+        while running:
+            finished = wait(running, return_when=FIRST_COMPLETED).done
+            # Results that succeeded are handed over before a failure among them is raised.
+            for future in sorted(finished, key=lambda f: (broken(f), running[f])):
+                result = future.result()
+                del running[future]
+                yield result
+                # Reached only when the caller asks for more, that is, after it kept this one.
+                if not any(map(broken, running)):
+                    submit(1)
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
 
 
 def _run_case(

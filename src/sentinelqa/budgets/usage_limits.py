@@ -10,6 +10,17 @@ class BudgetExceededError(SentinelQAError):
     """Raised before a call that would exceed the budget."""
 
 
+REQUESTS_EXHAUSTED = "request budget exhausted"
+TOKENS_EXHAUSTED = "token budget exhausted"
+COST_EXHAUSTED = "cost budget exhausted"
+# The setting that raises each limit.
+BUDGET_SETTINGS = {
+    REQUESTS_EXHAUSTED: "max_evaluation_requests",
+    TOKENS_EXHAUSTED: "evaluation_token_budget",
+    COST_EXHAUSTED: "max_cost_usd",
+}
+
+
 def estimate_tokens(request: GenerationRequest) -> int:
     """Rough estimate: about 4 characters per token, plus the full completion limit."""
     return sum(len(m.content) // 4 + 4 for m in request.messages) + request.max_tokens
@@ -36,11 +47,11 @@ class BudgetGuard:
     def reserve(self, tokens: int) -> None:
         with self._lock:
             if self.requests >= self.max_requests:
-                raise BudgetExceededError("request budget exhausted")
+                raise BudgetExceededError(REQUESTS_EXHAUSTED)
             if self.tokens + tokens > self.max_tokens:
-                raise BudgetExceededError("token budget exhausted")
+                raise BudgetExceededError(TOKENS_EXHAUSTED)
             if self.max_cost_usd is not None and self.cost_usd >= self.max_cost_usd:
-                raise BudgetExceededError("cost budget exhausted")
+                raise BudgetExceededError(COST_EXHAUSTED)
             self.requests += 1
             self.tokens += tokens
 

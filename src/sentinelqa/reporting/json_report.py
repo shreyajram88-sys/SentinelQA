@@ -1,7 +1,6 @@
 """Build and serialize the report document. HTML is rendered from the same data."""
 
 import json
-from pathlib import Path
 from typing import Any
 
 from sentinelqa.domain.evaluation import Comparison
@@ -63,6 +62,5 @@ def _case(result: CaseResult) -> dict[str, Any]:
     return case
 
 
-def write_json(report: dict[str, Any], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+def render_json(report: dict[str, Any]) -> str:
+    return json.dumps(report, indent=2, ensure_ascii=False) + "\n"

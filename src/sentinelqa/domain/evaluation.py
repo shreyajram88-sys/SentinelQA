@@ -116,7 +116,7 @@ class RunMetrics(FrozenModel):
     pass_rate: float | None  # over cases that could be evaluated
     error_rate: float
     evaluator_pass_rates: dict[str, float | None]
-    mean_latency_ms: float | None = None
+    mean_latency_ms: float | None = None  # successful uncached calls; None if there were none
     total_tokens: int | None = None  # None when any usage is unknown
     estimated_cost_usd: float | None = None
 

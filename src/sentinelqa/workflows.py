@@ -6,13 +6,15 @@ from pathlib import Path
 
 from sentinelqa.bootstrap import Services, build_services
 from sentinelqa.core.config import Settings
+from sentinelqa.core.exceptions import ReportError, ReportRecoveryError
 from sentinelqa.domain.evaluation import Comparison, RunMetrics
 from sentinelqa.domain.runs import RunRecord, Verdict
 from sentinelqa.loading import load_dataset, load_prompt, load_suite
 from sentinelqa.providers.factory import build_provider
 from sentinelqa.providers.mock_behaviours import build_mock
-from sentinelqa.reporting.html_report import write_html
-from sentinelqa.reporting.json_report import build_report, write_json
+from sentinelqa.reporting.files import write_atomically
+from sentinelqa.reporting.html_report import render_html
+from sentinelqa.reporting.json_report import build_report, render_json
 from sentinelqa.storage.database import create_database_engine, upgrade_database
 
 DEMO_BASELINE = "customer-support-demo"
@@ -36,16 +38,22 @@ def evaluate(
     prompt: Path,
     suite: Path,
     provider: str | None = None,
+    warn: Callable[[str], None] = lambda _: None,
 ) -> RunRecord:
     loaded = load_suite(suite)
     name = provider or settings.provider
     mock = build_mock(loaded.mock_behaviour) if name == "mock" else None
+    data, template = load_dataset(dataset), load_prompt(prompt)
+    model = build_provider(settings, name, mock=mock)
+    limit = settings.max_evaluation_requests
+    if settings.cost_protection_enabled and len(data.cases) > limit:
+        warn(
+            f"warning: the dataset has {len(data.cases)} cases and the request budget is "
+            f"MAX_EVALUATION_REQUESTS={limit}; cases beyond it will not run unless the cache "
+            "answers them"
+        )
     return services.evaluation.run(
-        load_dataset(dataset),
-        load_prompt(prompt),
-        loaded,
-        build_provider(settings, name, mock=mock),
-        workers=settings.max_concurrent_requests,
+        data, template, loaded, model, workers=settings.max_concurrent_requests
     )
 
 
@@ -57,8 +65,15 @@ def write_reports(
         services.runs.get(run_id), services.runs.results(run_id), comparison, baseline
     )
     json_path, html_path = directory / f"{run_id}.json", directory / f"{run_id}.html"
-    write_json(report, json_path)
-    write_html(report, html_path)
+    try:
+        write_atomically({json_path: render_json(report), html_path: render_html(report)})
+    except ReportRecoveryError:
+        raise  # says which files no longer match
+    except Exception as exc:
+        raise ReportError(
+            f"the report could not be written to {directory} ({type(exc).__name__}); "
+            "any earlier report for this run is unchanged"
+        ) from exc
     return json_path, html_path
 
 
@@ -100,7 +115,14 @@ def run_demo(
     try:
 
         def run(prompt: str) -> RunRecord:
-            return evaluate(services, settings, prompt=prompts / prompt, provider="mock", **files)
+            return evaluate(
+                services,
+                settings,
+                dataset=files["dataset"],
+                prompt=prompts / prompt,
+                suite=files["suite"],
+                provider="mock",
+            )
 
         announce("Running the baseline prompt...")
         baseline = run("baseline.json")
@@ -113,7 +135,13 @@ def run_demo(
             announce(f"Running the {label}...")
             candidate = run(prompt)
             comparison = services.evaluation.compare(candidate.run_id, DEMO_BASELINE)
-            _, html = write_reports(services, candidate.run_id, report_directory, comparison)
+            try:
+                _, html = write_reports(services, candidate.run_id, report_directory, comparison)
+            except ReportError as exc:
+                raise ReportError(
+                    f"{exc}; the {comparison.verdict.value.upper()} verdict for the {label} "
+                    "was computed and stored"
+                ) from exc
             steps.append(DemoStep(label, candidate, comparison, html))
         return DemoResult(baseline, tuple(steps))
     finally:

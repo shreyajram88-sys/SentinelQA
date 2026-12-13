@@ -286,6 +286,8 @@ takes the dataset and suite from the pull request.
 - One run is capped by `MAX_EVALUATION_REQUESTS` (default 100) and `EVALUATION_TOKEN_BUDGET`.
   Larger datasets need higher limits, or the extra cases error and the verdict is inconclusive.
 - `total_tokens` includes the recorded usage of cached responses; the budget does not.
+- `mean_latency_ms` covers successful uncached calls only and is unknown when there were none.
+  Runs stored earlier keep the figure computed then, which counted cache hits as 0 ms.
 - Runs are matched on the requested model name, not the model identity a provider reports back.
 
 ## Privacy

@@ -1,5 +1,7 @@
 """The single entry point for running and comparing evaluations."""
 
+from contextlib import closing
+
 from pydantic import ValidationError
 
 from sentinelqa.core.exceptions import ConflictError
@@ -84,9 +86,13 @@ class EvaluationService:
         self._runs.transition(run.run_id, RunStatus.RUNNING)
         try:
             results = []
-            for result in execute(dataset, prompt, provider, evaluators, request, workers=workers):
-                self._runs.record(run.run_id, result)
-                results.append(result)
+            stream = execute(dataset, prompt, provider, evaluators, request, workers=workers)
+            with closing(stream):  # stop paying for cases as soon as one cannot be kept
+                for result in stream:  # in completion order, so nothing waits to be saved
+                    self._runs.record(run.run_id, result)
+                    results.append(result)
+            position = {case.case_id: index for index, case in enumerate(dataset.cases)}
+            results.sort(key=lambda result: position[result.case_id])
             metrics = compute_metrics(results, [spec.id for spec in suite.evaluators])
             self._runs.set_metrics(run.run_id, metrics)
         except BaseException:

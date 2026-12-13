@@ -34,3 +34,11 @@ class EvaluatorError(SentinelQAError):
 
     Messages must never contain model output.
     """
+
+
+class ReportError(SentinelQAError):
+    """A report could not be written. Verdicts already computed are unaffected."""
+
+
+class ReportRecoveryError(ReportError):
+    """Publishing failed and the earlier reports could not all be put back."""
