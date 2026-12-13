@@ -158,6 +158,7 @@ def test_crash_marks_the_run_failed(services: Services, monkeypatch: pytest.Monk
     [
         (0, 0, Verdict.PASS),
         (0, 6, Verdict.REGRESSION),  # six one-way changes are the minimum for p < 0.05
+        (0, 7, Verdict.REGRESSION),  # seven confirm the evaluator too, at alpha / 2
         (6, 0, Verdict.IMPROVEMENT),
     ],
 )
@@ -169,8 +170,9 @@ def test_verdicts(services: Services, before: int, after: int, verdict: Verdict)
     assert comparison.deltas and comparison.reasons
     assert services.evaluation.comparisons(run.run_id) == [comparison]
     if verdict is Verdict.REGRESSION:
-        assert comparison.newly_failing == ("c00", "c01", "c02", "c03", "c04", "c05")
-        assert {d.metric for d in comparison.deltas if d.regressed} == {"pass_rate", "exact"}
+        assert comparison.newly_failing == tuple(f"c{i:02}" for i in range(after))
+        confirmed = {"pass_rate", "exact"} if after == 7 else {"pass_rate"}
+        assert {d.metric for d in comparison.deltas if d.regressed} == confirmed
 
 
 @pytest.mark.parametrize(("drop", "verdict"), [(0.2, Verdict.PASS), (0.19, Verdict.INCONCLUSIVE)])
@@ -184,9 +186,14 @@ def test_thresholds_are_configurable(services: Services, drop: float, verdict: V
 def test_per_metric_threshold_override(services: Services) -> None:
     baseline(services)
     policy = RegressionPolicy(max_pass_rate_drop=1, metric_max_drop={"exact": 0})
-    run = services.evaluation.run(dataset(), PROMPT, suite(policy), answering(6))
+    run = services.evaluation.run(dataset(), PROMPT, suite(policy), answering(7))
     comparison = services.evaluation.compare(run.run_id, "main")
     assert [d.metric for d in comparison.deltas if d.regressed] == ["exact"]
+    # Six failures are beyond the override but not confirmed at alpha / 2.
+    run = services.evaluation.run(dataset(), PROMPT, suite(policy), answering(6))
+    comparison = services.evaluation.compare(run.run_id, "main")
+    assert comparison.verdict is Verdict.INCONCLUSIVE
+    assert not any(d.regressed for d in comparison.deltas)
 
 
 @pytest.mark.parametrize(
