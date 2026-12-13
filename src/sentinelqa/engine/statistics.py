@@ -6,6 +6,7 @@ Every difference is candidate minus baseline.
 import math
 from collections.abc import Sequence
 from numbers import Real
+from statistics import median
 from typing import Any
 
 from scipy.stats import binomtest, bootstrap
@@ -183,6 +184,48 @@ def bootstrap_paired(
         **settings,
         **point,
     )
+
+
+def bootstrap_median_ratio(
+    baseline: Sequence[float],
+    candidate: Sequence[float],
+    *,
+    confidence: float = DEFAULT_CONFIDENCE,
+    resamples: int = DEFAULT_RESAMPLES,
+    seed: int = DEFAULT_SEED,
+) -> tuple[float, Interval]:
+    """Median of the per-pair ratios candidate / baseline, minus 1, with a percentile interval.
+
+    It describes the typical case. It does not see a change that affects only a few cases,
+    so it says nothing about tail behaviour. Every value must be positive.
+    """
+    _check_confidence(confidence)
+    old, new = _values(baseline), _values(candidate)
+    if len(old) != len(new) or len(old) < 2:
+        raise ValueError("at least two pairs of equal-length samples are required")
+    if min(old) <= 0 or min(new) <= 0:
+        raise ValueError("ratios need positive values")
+    ratios = [n / o for n, o in zip(new, old, strict=True)]
+
+    def middle(sample: Any, axis: int) -> Any:
+        ordered = sample.copy()
+        ordered.sort(axis=axis)
+        size = ordered.shape[axis]
+        low, high = ordered.take((size - 1) // 2, axis=axis), ordered.take(size // 2, axis=axis)
+        return (low + high) / 2
+
+    found = bootstrap(
+        (ratios,),
+        middle,
+        vectorized=True,
+        batch=_BATCH,
+        n_resamples=resamples,
+        confidence_level=confidence,
+        method="percentile",
+        random_state=seed,
+    ).confidence_interval
+    interval = Interval(low=float(found.low) - 1, high=float(found.high) - 1)
+    return median(ratios) - 1, interval
 
 
 def holm_adjust(p_values: Sequence[float]) -> tuple[float, ...]:

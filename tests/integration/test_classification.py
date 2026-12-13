@@ -194,9 +194,13 @@ def test_large_drop_without_significance_is_inconclusive(services: Services) -> 
 
 def test_large_significant_drop_is_a_regression(services: Services) -> None:
     one = dataset(first_category=20)
-    found = judge(services, provider(), provider(wrong=range(6)), data=one)
+    found = judge(services, provider(), provider(wrong=range(7)), data=one)
     assert classified(found) == (Verdict.REGRESSION, Classification.REGRESSION)
     assert all(delta.regressed for delta in found.deltas)
+    # Six failures still confirm the pass rate (at alpha), not the evaluator (at alpha / 2).
+    six = judge(services, provider(), provider(wrong=range(6)), data=one)
+    assert classified(six) == (Verdict.REGRESSION, Classification.REGRESSION)
+    assert [(d.metric == "pass_rate") is d.regressed for d in six.deltas] == [True] * 2
 
 
 def test_significance_alone_is_not_a_regression(services: Services) -> None:
@@ -259,13 +263,23 @@ def test_a_category_collapse_fails_even_when_the_total_is_tolerable(services: Se
     assert found.analysis
     a, b = found.analysis.categories
     # one Holm family: the evaluator and both categories
-    assert (a.category, a.pairs, a.adjusted_p_value) == ("a", 8, 3 * 2 / 2**8)
+    assert (a.category, a.pairs, a.p_value) == ("a", 8, 2 / 2**8)
+    assert a.adjusted_p_value == 2 * 3 * 2 / 2**8  # the family is tested at alpha / 2
     assert (b.difference, b.adjusted_p_value) == (0, 1)
 
 
-def test_an_unconfirmed_category_drop_is_a_warning(services: Services) -> None:
+def test_an_unconfirmed_drop_beyond_the_category_limit_is_inconclusive(
+    services: Services,
+) -> None:
     data = dataset(100, first_category=4)
-    found = judge(services, provider(), provider(wrong=[0]), data=data)
+    found = judge(services, provider(), provider(wrong=[0]), data=data)  # 25% of the category
+    assert found.verdict is Verdict.INCONCLUSIVE
+    assert found.reasons[0].startswith("category 'a' fell from 100.0% to 75.0%")
+
+
+def test_a_smaller_category_drop_is_a_warning(services: Services) -> None:
+    data = dataset(100, first_category=20)
+    found = judge(services, provider(), provider(wrong=[0]), data=data)  # 5% of the category
     assert found.verdict is Verdict.PASS
     assert any(r.startswith("warning: category 'a' fell") for r in found.reasons)
 

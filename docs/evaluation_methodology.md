@@ -40,69 +40,185 @@ has its own pass rate.
 
 ## Verdicts
 
-A regression needs **both** a drop beyond the policy's tolerance and statistical evidence
-(exact McNemar p ≤ 0.05 on paired cases). Every comparison also records a classification.
+A regression needs **both** a drop beyond a practical tolerance and statistical evidence (exact
+McNemar on paired cases). Two evidence thresholds are used. Only corrected p-values (below)
+declare a regression or an improvement. An unadjusted p-value is enough to withhold PASS or
+IMPROVEMENT when something has declined. Every comparison also records a classification.
 
-Checked in this order; the first that applies stops the comparison:
+Checked in this order; the first that applies stops the comparison (all INCONCLUSIVE):
 
-| condition | classification | verdict |
+| condition | classification |
+|---|---|
+| dataset, evaluators, provider, model, parameters or seed differ, a run did not complete, or results or a metric are unusable | `invalid_comparison` |
+| a case has no result in one run | `insufficient_data` |
+| either run exceeds `max_error_rate` | `insufficient_data` |
+| fewer than `min_cases` cases evaluated **in both runs** | `insufficient_data` |
+
+Otherwise the first matching row decides:
+
+| condition | verdict |
+|---|---|
+| pass rate or an evaluator falls beyond tolerance with adjusted p at or below the level; a category does (below); or a measurement gate confirms an increase | REGRESSION |
+| such a fall without enough evidence; an exclusion safeguard; the offsetting limit; or a measurement gate without usable evidence | INCONCLUSIVE |
+| rise of at least `min_improvement` with adjusted p at or below the level, nothing excluded, and no decline with unadjusted p at or below max(level, 0.05) | IMPROVEMENT |
+| anything else | PASS |
+
+"Beyond" means strictly more than the limit.
+
+## Policy
+
+Set in the suite's `policy`. Numbers and booleans must be JSON numbers and booleans: `true` is
+not 1, and `"0.05"` is rejected.
+
+| field | default | meaning |
 |---|---|---|
-| dataset, evaluators, provider, model, parameters or seed differ, a run did not complete, or results or a metric are unusable | `invalid_comparison` | INCONCLUSIVE |
-| a case has no result in one run | `insufficient_data` | INCONCLUSIVE |
-| either run exceeds `max_error_rate` | `insufficient_data` | INCONCLUSIVE |
-| fewer than `min_cases` cases evaluated **in both runs** | `insufficient_data` | INCONCLUSIVE |
-
-Otherwise, for the pass rate and each evaluator, and for the pass rate of each category:
-
-| condition | classification | verdict |
-|---|---|---|
-| drop beyond tolerance and significant | `regression` | REGRESSION |
-| drop beyond tolerance, not significant (pass rate and evaluators) | `inconclusive` | INCONCLUSIVE |
-| excluded cases could hide a drop beyond tolerance (see Errors) | `inconclusive` | INCONCLUSIVE |
-| rise of at least `min_improvement`, significant, nothing excluded | `significant_improvement` | IMPROVEMENT |
-| anything else | `no_meaningful_change` | PASS |
-
-- **Tolerances** are `max_pass_rate_drop` and `max_metric_drop` (default 0.05, per evaluator with
-  `metric_max_drop`). A significant drop inside the tolerance passes.
-- **Multiple tests.** The pass rate is the primary test and is not adjusted. All evaluator and
-  category p-values form **one** Holm family. A category with no paired case has no p-value and
-  is not a member; with a single category, none is (it repeats the pass rate).
-  Each p-value is two-sided and only drops count as regressions, so the chance of a false
-  regression when nothing changed is at most about 2.5% from the pass rate and 2.5% from the
-  family, 5% together. This assumes independent cases and one comparison: rerunning until a
-  result changes raises it. The price of one family is that each added evaluator or category
-  makes the others need more evidence.
-- **Categories** use `max_pass_rate_drop`. A drop that is not significant is only a warning,
-  because one case in a small category is a large percentage.
-- **Offsetting changes** (some cases newly failing while others newly pass) are reported as a
-  warning and do not change the verdict. An unchanged pass rate does not show unchanged
-  behaviour. A limit that blocks on churn is not available yet.
-- **Errors.** Errored cases are never counted as passes or failures. A run above
-  `max_error_rate` (default 0) stops the comparison; the rate is of the whole run, not of each
-  category. Within it, excluded cases are listed and block IMPROVEMENT. The pass rate, each
-  evaluator and each category are then INCONCLUSIVE if any of these holds, with shares taken
-  of **all** cases in that slice (paired plus excluded):
-  - no case in it could be paired;
-  - cases that passed before and have no candidate result exceed the tolerance, however many
-    other cases improved;
-  - the worst case exceeds the tolerance: an unknown baseline side counted as passed and an
-    unknown candidate side as failed.
-
-  One allowed error in a small category can therefore block. Rates shown in a comparison cover
-  paired cases only.
-- **PASS is not proof of equivalence.** When the confidence interval still allows a drop beyond
-  the tolerance, the verdict carries an `insufficient evidence` warning. With the default 5%
-  tolerance, identical results need about 73 cases to lose it.
-- **Dataset drift.** When datasets differ, added, removed and changed case ids and category
-  counts are recorded. Reports do not show this detail yet.
+| `significance_level` | 0.05 | 0.001 to 0.1; used by every quality test, with intervals at 1 minus it |
+| `max_pass_rate_drop`, `max_metric_drop`, `metric_max_drop` | 0.05 | practical tolerances |
+| `category_max_drop` | unset | see Categories |
+| `max_unevaluated_passing_rate` | unset | see Errors and missing cases |
+| `max_newly_failing_rate` | unset | see Offsetting changes |
+| `max_relative_increase` | empty | see Measurement gates |
+| `min_improvement`, `min_cases`, `max_error_rate` | 0.05, 10, 0 | |
+| `allow_model_change`, `allow_parameter_change` | false | |
 
 The candidate run's suite supplies the policy, which is recorded with the run. Anyone who can
-edit a suite can therefore loosen the gate; review suite changes like code. The 0.05
-significance level is not configurable yet.
+edit a suite can therefore loosen the gate; review suite changes like code.
+
+## Multiple tests
+
+The significance level (alpha) is split between two tests:
+
+- **The pass rate** is the primary test, at alpha. Its adjusted p-value is its p-value. Each
+  p-value is two-sided and only drops count as regressions, so it falsely declares one at most
+  alpha / 2 of the time when nothing changed.
+- **All evaluator and category p-values** form **one** Holm family, at alpha / 2. A category
+  with no paired case has no p-value and is not a member; with a single category, none is (it
+  repeats the pass rate).
+
+Together, the chance of falsely declaring a regression from quality metrics when nothing changed
+is at most alpha. The stored `p_value` is unadjusted. The stored `adjusted_p_value` of an
+evaluator or category is **twice** its Holm value (capped at 1), so that `adjusted <= alpha` is
+exactly Holm at alpha / 2. An evaluator therefore needs more evidence than the pass rate: at
+alpha 0.05, a single evaluator needs 7 one-way failures where the pass rate needs 6. Each added
+evaluator or category raises that further.
+
+What this bound does **not** cover:
+
+- **Measurement gates** have their own level and are not part of it. Their bootstrap intervals
+  are approximate, so no error rate is guaranteed for them, and configuring gates adds to the
+  chance of a false regression.
+- **Withholding PASS** (INCONCLUSIVE) is deliberately not corrected for multiple tests.
+- **A real change inside the tolerance.** The bound is about no change at all. The tolerance is
+  compared with the observed drop, so when the true drop equals the tolerance, a regression is
+  declared about half the time.
+- **Dependent cases or repeated comparisons.** It assumes independent cases and one
+  comparison: rerunning until a result changes raises the rate.
+
+## Categories
+
+With two or more categories, and `category_max_drop` unset:
+
+| category decline | verdict |
+|---|---|
+| beyond `max_pass_rate_drop`, adjusted p at or below the configured level | REGRESSION |
+| beyond it, unadjusted p at or below max(configured level, 0.05), not confirmed | INCONCLUSIVE |
+| beyond `max(0.10, max_pass_rate_drop)`, whatever the evidence | INCONCLUSIVE |
+| any other observed decline | warning |
+
+The 0.05 floor is a policy threshold, not an error guarantee. It reads each category's own
+unadjusted p-value, so that what happens in other categories cannot turn a doubtful decline
+into a PASS. With the baseline, the dataset and the policy fixed, turning a candidate result
+that passed into a failure or an error does not make the quality verdict more favourable,
+except that REGRESSION can become INCONCLUSIVE. This rests on an argument and sampled tests,
+not a formal proof. It does not cover a case that errored and is later observed as a failure:
+that adds information, and a tolerance looser than 5% can then allow it.
+
+Setting `category_max_drop` is a deliberate override: that one value replaces **both** limits,
+so it can loosen or tighten categories independently of the pass rate.
+
+**Many categories cost INCONCLUSIVE results.** Every category is another chance of a doubtful
+decline. In simulation with no true change, 14% of outcomes flipping, one evaluator and 100 cases
+per category, comparisons were inconclusive about 5% of the time with 5 categories, 9% with 10
+and about 20–25% with 20; at level 0.1 with 20 categories, 45%. Prefer fewer, larger categories.
+
+Small categories are coarse. Below 10 cases one net failure already exceeds 10%, so it blocks,
+and moderate real drops can still go unnoticed because no case happened to fail. More cases are
+the remedy. In simulation with no true change, 2% of outcomes flipping and five equal
+categories, comparisons were inconclusive about 16%, 29% and 47% of the time with 2, 4 and 8
+cases per category, against 6% with 10 and 2% with 20. Those are synthetic figures that depend
+on the flip rate, not guarantees.
+
+## Errors and missing cases
+
+Errored cases are never counted as passes or failures. A case with no result in one run stops
+the comparison. A run above `max_error_rate` (default 0, of the whole run) stops it too. Within
+that allowance, excluded cases are listed, block IMPROVEMENT, and the pass rate, each evaluator
+and each category are INCONCLUSIVE if any of these holds, with shares of **all** cases in that
+slice:
+
+- no case in it could be paired;
+- cases that passed before and were not evaluated by the candidate exceed the unevaluated limit,
+  however many other cases improved;
+- the worst case exceeds the slice's tolerance: an unknown baseline side counted as passed and
+  an unknown candidate side as failed.
+
+The unevaluated limit is `max_unevaluated_passing_rate` used exactly as written when set, which
+may be looser than the default. Unset, it is the stricter of the slice's tolerance and 0.05.
+Neither `max_error_rate` nor a loose tolerance changes the default. The worst-case check applies
+as well. Cases that errored in **both** runs did not "pass before", so a very loose tolerance
+still tolerates them.
+
+## Offsetting changes
+
+Newly failing and newly passing cases are always reported as a warning. If
+`max_newly_failing_rate` is set, newly failing plus unevaluated previously passing cases above
+that share of all cases is INCONCLUSIVE. Newly passing cases are not subtracted.
+
+## Measurement gates
+
+Off unless `max_relative_increase` names a measurement, for example
+`{"latency_ms": 0.2, "total_tokens": 0.1, "cost_usd": 0.1}`. Lower is better for all three.
+
+| metric | statistic, with a paired percentile bootstrap |
+|---|---|
+| `latency_ms` | median of the per-case ratios candidate / baseline |
+| `total_tokens`, `cost_usd` | ratio of the means, since totals are what is paid |
+
+An increase above the limit whose interval lies entirely above no change is a REGRESSION;
+above the limit otherwise is INCONCLUSIVE; an interval reaching beyond the limit is a warning.
+A gate is also INCONCLUSIVE when any case lacks a usable pair (an error, an unknown cost or
+token count, or a cache hit for latency and cost), when there are fewer than
+`max(min_cases, 30)` pairs, or when a zero leaves no ratio. With several gates the level is
+divided among them (Bonferroni). The seed is fixed, and resamples are at least 10,000, more at
+strict levels. A faster or cheaper run never produces IMPROVEMENT.
+
+**The latency gate is not a tail-latency guarantee.** The median describes the typical case: if
+a few percent of calls become much slower, it can pass even though the mean rose sharply.
+
+Cached token counts are used. The mock provider reports zero latency and zero cost, so those
+gates are inconclusive with it. Duplicate inputs are served from the cache and block latency
+and cost gates; set `CACHE_SIZE=0` when measuring them. Latency depends on the machine and
+network of each run.
+
+**Dataset drift.** When datasets differ, added, removed and changed case ids and category
+counts are recorded. Reports do not show this detail yet.
+
+A PASS is not proof of equivalence: when the pass-rate interval still allows a drop beyond the
+tolerance, the verdict carries an `insufficient evidence` warning.
 
 ## Compatibility and rollback
 
 - Current code reads comparisons stored by earlier versions.
+- New policy keys and measurement results are saved only when used. Commit `e04d5f8` rejects
+  them, so after rolling back to it, runs and comparisons that use them cannot be read or
+  compared. With default settings it can still read what current code writes.
+- The same two runs can get a different verdict than under `e04d5f8`: category declines,
+  loose tolerances with unevaluated cases, improvements beside a decline, and evaluators or
+  categories that no longer meet alpha / 2. Some PASS results become INCONCLUSIVE (exit 2),
+  some IMPROVEMENT results PASS, and some category or evaluator regressions INCONCLUSIVE.
+- `adjusted_p_value` of evaluators and categories includes the alpha split, so it is larger than
+  in records written by `e04d5f8`. The field names and `schema_version` are unchanged.
+- Suites with quoted numbers or booleans used as numbers are now rejected (exit 3).
 - Commit `57b3b09` cannot read comparisons written by current code: it rejects the added
   `analysis` field. After rolling back to it, newer comparison records are unreadable.
 - Recomputing a stored pair of runs can give a different verdict than the one recorded then,
@@ -117,8 +233,8 @@ significance level is not configurable yet.
 ## Paired statistics
 
 `engine/pairing.py` and `engine/statistics.py` analyse two runs case by case. Verdicts use the
-McNemar test, the Newcombe interval and Holm; the bootstrap is not used yet. Every difference is
-**candidate minus baseline**.
+McNemar test, the Newcombe interval and Holm; measurement gates use the bootstraps. Every
+difference is **candidate minus baseline**.
 
 **Pairing.** Results are matched on `case_id`; duplicate ids, conflicting categories and ids
 outside the given dataset are errors. A case that either run errored, did not record or did not
@@ -130,6 +246,7 @@ remaining pairs, so check the exclusions before reading a higher rate as an impr
 | `mcnemar_exact` | two-sided exact McNemar: binomial test on the discordant pairs |
 | `newcombe_interval` | Newcombe (1998) square-and-add interval, method 10: Wilson intervals of both rates combined with a continuity-corrected phi |
 | `bootstrap_paired` | percentile bootstrap of the mean difference and relative change of latency, tokens or cost; 10,000 resamples of whole pairs, fixed seed |
+| `bootstrap_median_ratio` | percentile bootstrap of the median per-pair ratio |
 | `holm_adjust` | Holm step-down adjustment of a family of p-values |
 
 Assumptions and limits:

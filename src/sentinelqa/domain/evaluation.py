@@ -1,13 +1,19 @@
 """Evaluation suite, metric and comparison models."""
 
 from enum import StrEnum
-from typing import Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import (
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from sentinelqa.domain.base import FrozenModel, JsonObject
 from sentinelqa.domain.runs import Verdict
-from sentinelqa.domain.statistics import Exclusion, Interval
+from sentinelqa.domain.statistics import Exclusion, Interval, Metric
 
 # practical thresholds, confirmed by an exact McNemar test on paired cases
 COMPARISON_METHOD = "paired_threshold"
@@ -21,20 +27,63 @@ class EvaluatorSpec(FrozenModel):
     config: JsonObject = Field(default_factory=dict, validate_default=True)
 
 
+# Policy values are strict: a boolean or a quoted number is a mistake, not a value.
+Share = Annotated[float, Field(ge=0, le=1, strict=True)]
+Flag = Annotated[bool, Field(strict=True)]
+
+# Fields added after the first release. They are saved only when changed, so that runs using
+# the defaults stay readable by earlier versions.
+_SAVED_WHEN_SET = (
+    "significance_level",
+    "category_max_drop",
+    "max_unevaluated_passing_rate",
+    "max_newly_failing_rate",
+    "max_relative_increase",
+)
+
+
 class RegressionPolicy(FrozenModel):
     """Thresholds on absolute differences of rates (0.05 means five percentage points).
 
     These are practical tolerances, not statistical tests.
     """
 
-    max_pass_rate_drop: float = Field(default=0.05, ge=0, le=1)
-    max_metric_drop: float = Field(default=0.05, ge=0, le=1)
-    metric_max_drop: dict[str, float] = Field(default_factory=dict)
-    min_improvement: float = Field(default=0.05, gt=0, le=1)
-    min_cases: int = Field(default=10, ge=1)
-    max_error_rate: float = Field(default=0.0, ge=0, le=1)
-    allow_model_change: bool = False
-    allow_parameter_change: bool = False
+    max_pass_rate_drop: Share = 0.05
+    max_metric_drop: Share = 0.05
+    metric_max_drop: dict[str, Share] = Field(default_factory=dict)
+    min_improvement: float = Field(default=0.05, gt=0, le=1, strict=True)
+    min_cases: int = Field(default=10, ge=1, strict=True)
+    max_error_rate: Share = 0.0
+    allow_model_change: Flag = False
+    allow_parameter_change: Flag = False
+    significance_level: float = Field(default=0.05, ge=0.001, le=0.1, strict=True)
+    # Unset: confirmed declines use max_pass_rate_drop, unconfirmed ones max(that, 0.10).
+    # Set: this one value replaces both.
+    category_max_drop: Share | None = None
+    # Unset: the stricter of the slice's tolerance and 0.05. Set: used exactly.
+    max_unevaluated_passing_rate: Share | None = None
+    max_newly_failing_rate: Share | None = None  # unset: offsetting changes only warn
+    # Opt-in gates on lower-is-better measurements: metric name to largest relative increase.
+    max_relative_increase: dict[str, Annotated[float, Field(ge=0, strict=True)]] = Field(
+        default_factory=dict
+    )
+
+    @field_validator("max_relative_increase")
+    @classmethod
+    def known_metrics(cls, limits: dict[str, float]) -> dict[str, float]:
+        unknown = sorted(set(limits) - {metric.value for metric in Metric})
+        if unknown:
+            raise ValueError(f"unknown measurement(s): {unknown}")
+        return limits
+
+    @model_serializer(mode="wrap")
+    def _omit_unchanged(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        fields = type(self).model_fields
+        for name in _SAVED_WHEN_SET:
+            if getattr(self, name) == fields[name].get_default(call_default_factory=True):
+                data.pop(name, None)
+        return data
 
 
 class EvaluationSuite(FrozenModel):
@@ -53,8 +102,6 @@ class EvaluationSuite(FrozenModel):
         unknown = set(self.policy.metric_max_drop) - set(ids)
         if unknown:
             raise ValueError(f"metric_max_drop names unknown evaluators: {sorted(unknown)}")
-        if any(not 0 <= value <= 1 for value in self.policy.metric_max_drop.values()):
-            raise ValueError("metric_max_drop values must be between 0 and 1")
         return self
 
 
@@ -127,6 +174,24 @@ class DriftSummary(FrozenModel):
     candidate_categories: dict[str, int]
 
 
+class MeasurementResult(FrozenModel):
+    """One configured gate on a lower-is-better measurement."""
+
+    metric: str
+    statistic: Literal["median_ratio", "mean_ratio"]
+    limit: float  # largest allowed relative increase
+    outcome: Literal["pass", "regression", "inconclusive"]
+    detail: str
+    pairs: int
+    required_pairs: int
+    unusable_cases: int
+    confidence: float
+    resamples: int
+    seed: int
+    increase: float | None = None  # relative; positive means worse
+    interval: Interval | None = None
+
+
 class Analysis(FrozenModel):
     classification: Classification
     significance_level: float
@@ -135,6 +200,14 @@ class Analysis(FrozenModel):
     metrics: tuple[MetricTest, ...] = ()
     categories: tuple[CategoryResult, ...] = ()
     drift: DriftSummary | None = None
+    measurements: tuple[MeasurementResult, ...] = ()
+
+    @model_serializer(mode="wrap")
+    def _omit_unused(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if not self.measurements:
+            data.pop("measurements", None)
+        return data
 
 
 class Comparison(FrozenModel):

@@ -181,10 +181,17 @@ def test_missing_candidate_cases_are_not_netted_either() -> None:
 
 
 @pytest.mark.parametrize(
-    ("errored", "verdict"), [(3, Verdict.PASS), (4, Verdict.PASS), (5, Verdict.INCONCLUSIVE)]
+    ("errored", "verdict"),
+    [
+        (1, Verdict.PASS),
+        (2, Verdict.PASS),
+        (3, Verdict.INCONCLUSIVE),
+        (4, Verdict.INCONCLUSIVE),
+        (5, Verdict.INCONCLUSIVE),
+    ],
 )
 def test_tolerance_boundary(errored: int, verdict: Verdict) -> None:
-    """40 cases, 10% tolerance: 7.5% and exactly 10% pass, 12.5% does not. Ten gains offset."""
+    """40 cases: the default unevaluated limit is 5% even with a 10% tolerance. Ten gains."""
     old = passes(30) + fails(10)
     new = errors(errored) + passes(40 - errored)
     found = judge(old, new, max_error_rate=0.2, max_pass_rate_drop=0.1, max_metric_drop=0.1)
@@ -258,11 +265,12 @@ def test_evaluators_and_categories_share_one_holm_family() -> None:
     raw = mcnemar_exact(8, 0)
     family = holm_adjust([raw, raw, raw, 1.0, 1.0])  # e0, e1, a, b, c
     values = adjusted(found)
-    assert [values[k] for k in ("e0", "e1", "category a", "category b", "category c")] == list(
-        family
-    )
-    assert values["e0"] == 5 * raw
+    assert [values[k] for k in ("e0", "e1", "category a", "category b", "category c")] == [
+        min(1.0, 2 * p) for p in family
+    ]
+    assert values["e0"] == 2 * 5 * raw  # five members, tested at alpha / 2
     assert values["pass_rate"] == raw  # the primary test is not part of the family
+    assert found.analysis and [m.p_value for m in found.analysis.metrics] == [raw] * 3
 
 
 @pytest.mark.parametrize(
@@ -280,19 +288,22 @@ def test_every_added_hypothesis_widens_the_family(
     values = adjusted(judge(old, new, names))
     identical = width + (1 if categories > 1 else 0)  # hypotheses sharing the smallest p
     assert members == identical + max(categories - 1, 0)
-    assert values["e0"] == pytest.approx(members * mcnemar_exact(12, 0))
+    assert values["e0"] == pytest.approx(2 * members * mcnemar_exact(12, 0))
     assert values["pass_rate"] == mcnemar_exact(12, 0)
 
 
 def test_the_family_can_withdraw_evaluator_confirmation() -> None:
-    """Six one-way failures: p = 0.031 alone, 0.094 in a family of three."""
+    """Seven one-way failures: adjusted p = 0.031 alone, 0.094 in a family of three."""
     old: Sequence[State] = passes(20)
-    new: Sequence[State] = fails(6) + passes(14)
+    new: Sequence[State] = fails(7) + passes(13)
     alone = judge(old, new)
     shared = judge(old, new, ["a"] * 10 + ["b"] * 10)
     assert [d.regressed for d in alone.deltas] == [True, True]
     assert [d.regressed for d in shared.deltas] == [True, False]
     assert alone.verdict is shared.verdict is Verdict.REGRESSION  # the pass rate still confirms
+    # With six, even the lone evaluator is unconfirmed: 2 x 0.031 is above alpha.
+    six = judge(old, fails(6) + passes(14))
+    assert [d.regressed for d in six.deltas] == [True, False]
 
 
 def test_evaluator_only_regression() -> None:

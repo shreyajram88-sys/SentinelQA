@@ -12,6 +12,7 @@ from typing import NoReturn
 from pydantic import ValidationError
 
 from sentinelqa.bootstrap import Services
+from sentinelqa.cli.gate_output import render_comparison
 from sentinelqa.core.config import Settings, get_settings
 from sentinelqa.core.exceptions import ConflictError, NotFoundError, SentinelQAError
 from sentinelqa.domain.evaluation import Comparison, RunMetrics
@@ -109,7 +110,7 @@ def _evaluate(arguments: argparse.Namespace, settings: Settings) -> int:
         _, html = write_reports(services, run.run_id, arguments.report_dir, comparison)
         print(f"report: {html}")
         if comparison:
-            code = _EXIT.get(comparison.verdict, 2)
+            code = _exit_code(comparison.verdict)
         else:
             code = 2 if RunMetrics.model_validate(run.metrics).errored else 0
         if arguments.command == "run" and arguments.set_baseline:
@@ -161,9 +162,9 @@ def _print_run(run: RunRecord) -> None:
         print(f"    {name}: {'n/a' if value is None else format(value, '.1%')}")
 
 
+def _exit_code(verdict: Verdict) -> int:
+    return _EXIT.get(verdict, 2)
+
+
 def _print_comparison(comparison: Comparison) -> None:
-    print(f"  VERDICT: {comparison.verdict.value.upper()}")
-    for reason in comparison.reasons:
-        print(f"    - {reason}")
-    if comparison.newly_failing:
-        print(f"    newly failing: {', '.join(comparison.newly_failing)}")
+    print("\n".join(render_comparison(comparison, _exit_code(comparison.verdict))))
