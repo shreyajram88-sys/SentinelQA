@@ -1,7 +1,6 @@
 """Self-contained HTML report. Every value is escaped; there are no scripts or remote assets."""
 
 from html import escape
-from pathlib import Path
 from typing import Any
 
 _STYLE = """body{font:14px system-ui,sans-serif;margin:2rem;max-width:70rem}
@@ -61,11 +60,6 @@ def render_html(report: dict[str, Any]) -> str:
     columns = ("case", "category", "status", "failures", "response")
     parts += ["<h2>Cases</h2>", _table(columns, cases), "</body></html>"]
     return "\n".join(parts) + "\n"
-
-
-def write_html(report: dict[str, Any], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render_html(report), encoding="utf-8")
 
 
 def _text(value: object) -> str:

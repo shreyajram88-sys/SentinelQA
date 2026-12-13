@@ -5,6 +5,7 @@ Exit codes: 0 pass or improvement, 1 regression, 2 inconclusive or incomplete, 3
 
 import argparse
 import sys
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 from typing import NoReturn
@@ -12,11 +13,18 @@ from typing import NoReturn
 from pydantic import ValidationError
 
 from sentinelqa.bootstrap import Services
+from sentinelqa.budgets.usage_limits import BUDGET_SETTINGS
 from sentinelqa.cli.gate_output import render_comparison
 from sentinelqa.core.config import Settings, get_settings
-from sentinelqa.core.exceptions import ConflictError, NotFoundError, SentinelQAError
+from sentinelqa.core.exceptions import (
+    ConflictError,
+    NotFoundError,
+    ReportError,
+    SentinelQAError,
+)
 from sentinelqa.domain.evaluation import Comparison, RunMetrics
-from sentinelqa.domain.runs import RunRecord, Verdict
+from sentinelqa.domain.generation import ProviderErrorKind
+from sentinelqa.domain.runs import CaseResult, CaseStatus, RunRecord, Verdict
 from sentinelqa.storage.database import create_database_engine, upgrade_database
 from sentinelqa.workflows import evaluate, open_services, run_demo, write_reports
 
@@ -99,15 +107,20 @@ def _evaluate(arguments: argparse.Namespace, settings: Settings) -> int:
                 prompt=arguments.prompt,
                 suite=arguments.suite,
                 provider=arguments.provider,
+                warn=lambda text: print(text, file=sys.stderr),
             )
-            _print_run(run)
+            _print_run(run, services.runs.results(run.run_id), settings)
         else:
             run = services.runs.get(arguments.run)
         comparison = None
         if arguments.baseline:
             comparison = services.evaluation.compare(run.run_id, arguments.baseline)
             _print_comparison(comparison)
-        _, html = write_reports(services, run.run_id, arguments.report_dir, comparison)
+        try:
+            _, html = write_reports(services, run.run_id, arguments.report_dir, comparison)
+        except ReportError as exc:
+            _print_report_failure(exc, arguments, run, comparison)
+            return 3
         print(f"report: {html}")
         if comparison:
             code = _exit_code(comparison.verdict)
@@ -152,7 +165,31 @@ def _demo(arguments: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
-def _print_run(run: RunRecord) -> None:
+def _print_report_failure(
+    error: ReportError,
+    arguments: argparse.Namespace,
+    run: RunRecord,
+    comparison: Comparison | None,
+) -> None:
+    print(f"error: {error}", file=sys.stderr)
+    if comparison:
+        verdict = comparison.verdict.value.upper()
+        print(
+            f"  The {verdict} verdict above was computed and stored. Only the report failed: "
+            "exit code 3 refers to that, not to the verdict.\n"
+            f"  To write the report without calling the model again: sentinelqa compare "
+            f"--run {run.run_id} --baseline {comparison.baseline_name} --report-dir <directory>",
+            file=sys.stderr,
+        )
+    else:
+        print(f"  Run {run.run_id} was executed and stored.", file=sys.stderr)
+    if getattr(arguments, "set_baseline", None):
+        print(f"  baseline not saved: {arguments.set_baseline}", file=sys.stderr)
+
+
+def _print_run(
+    run: RunRecord, results: Sequence[CaseResult] = (), settings: Settings | None = None
+) -> None:
     m = RunMetrics.model_validate(run.metrics)
     rate = "n/a" if m.pass_rate is None else f"{m.pass_rate:.1%}"
     print(f"run {run.run_id} [{run.config.provider}/{run.config.model}]")
@@ -160,6 +197,31 @@ def _print_run(run: RunRecord) -> None:
     print(f"  pass rate {rate}")
     for name, value in m.evaluator_pass_rates.items():
         print(f"    {name}: {'n/a' if value is None else format(value, '.1%')}")
+    hits = sum(r.generation.cached for r in results)
+    if hits:
+        latency = "unknown" if m.mean_latency_ms is None else f"{m.mean_latency_ms:.1f} ms"
+        print(f"  cache hits {hits}: not counted in the mean latency ({latency})")
+    causes = Counter(r.error_category for r in results if r.status is CaseStatus.ERRORED)
+    if causes:
+        listed = ", ".join(f"{cause} {count}" for cause, count in sorted(causes.items(), key=str))
+        print(f"  errors by cause: {listed}")
+    if settings:
+        _print_exhausted_budgets(results, settings)
+
+
+def _print_exhausted_budgets(results: Sequence[CaseResult], settings: Settings) -> None:
+    exhausted = Counter(
+        r.generation.error.message
+        for r in results
+        if r.generation.error and r.generation.error.kind is ProviderErrorKind.BUDGET_EXCEEDED
+    )
+    for reason, count in sorted(exhausted.items()):
+        field = BUDGET_SETTINGS.get(reason)
+        if field:
+            print(
+                f"  {reason}: {count} case(s) not run (limit {field.upper()}="
+                f"{getattr(settings, field)}). Raise it in the environment or .env and run again."
+            )
 
 
 def _exit_code(verdict: Verdict) -> int:
