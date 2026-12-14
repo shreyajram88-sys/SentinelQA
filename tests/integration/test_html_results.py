@@ -15,6 +15,7 @@ from sentinelqa.providers.base import ProviderError
 from sentinelqa.providers.mock_provider import MockProvider
 from sentinelqa.providers.resilient import ResilientProvider
 from sentinelqa.reporting import html_results as results
+from sentinelqa.reporting.explanation import build_explanation
 from sentinelqa.reporting.html_report import render_html
 from sentinelqa.workflows import open_services
 
@@ -637,3 +638,222 @@ def test_a_report_with_no_thresholds_at_all_still_lists_categories(services: Any
     page = results.categories(report)
     assert page.count("<tr>") == 3 and "Categories have no confidence intervals." in page
     assert "for every category" not in page and "drop beyond 5%" not in page
+
+
+# --- measurement gates --------------------------------------------------------------
+
+GATE_COLUMNS = [
+    "metric", "status", "outcome", "increase", "allowed increase", "confidence interval",
+    "usable pairs", "required pairs", "unusable cases", "statistic", "resamples", "seed", "detail",
+]  # fmt: skip
+NUMBERS = ("increase", "confidence interval")
+
+
+ALL = {"latency_ms": 0.1, "total_tokens": 0.1, "cost_usd": 0.1}
+
+
+class Metered(MockProvider):
+    """The mock, reporting a latency and a cost that differ from case to case."""
+
+    def __init__(self, factor: float = 1.0) -> None:
+        super().__init__(response="ok")
+        self.factor = factor
+
+    def generate(self, request: GenerationRequest) -> Any:
+        n = int(request.messages[-1].content)
+        update = {"latency_ms": (100 + n % 7) * self.factor, "estimated_cost_usd": 0.001 + n % 5}
+        return super().generate(request).model_copy(update=update)
+
+
+def gated(
+    services: Any, *, size: int = 40, factor: float = 1.5, gates: dict[str, float] = ALL
+) -> Any:
+    """By default latency rises by half, with tokens and cost unchanged and all three gated."""
+    policy = RegressionPolicy(max_relative_increase=gates)
+    before, after = ResilientProvider(Metered()), ResilientProvider(Metered(factor))
+    return judge(services, before, after, policy, data=dataset(size, size // 2))
+
+
+def measured(services: Any, **options: Any) -> dict[str, Any]:
+    return {"explanation": build_explanation(gated(services, **options))}
+
+
+def gate_page(report: dict[str, Any]) -> tuple[dict[str, dict[str, str]], str, list[list[str]]]:
+    page = Page(results.gates(report))
+    rows = page.rows["gates"]
+    found = {row[0]: dict(zip(rows[0], row, strict=True)) for row in rows[1:]}
+    return found, page.text["gates"], rows
+
+
+def one_gate(services: Any, **values: Any) -> dict[str, Any]:
+    report = measured(services)
+    block = report["explanation"]["measurements"]
+    block["gates"] = [block["gates"][1] | values]
+    return report
+
+
+def test_each_gate_is_a_row_of_stored_values(services: Any) -> None:
+    report = measured(services)
+    stored = report["explanation"]["measurements"]["gates"]
+    found, body, rows = gate_page(report)
+    assert rows[0] == GATE_COLUMNS
+    assert list(found) == ["cost (USD)", "latency", "total tokens"]  # by metric name
+    assert "Gates were evaluated." in body
+    latency = found["latency"]
+    assert (latency["status"], latency["outcome"]) == ("measured", "regression")
+    assert (latency["increase"], latency["allowed increase"]) == ("+50.0%", "+10%")
+    assert latency["confidence interval"] == (
+        "+50.0% to +50.0% (98.33%, paired percentile bootstrap)"
+    )
+    gate = stored[1]
+    assert [latency[k] for k in ("usable pairs", "required pairs", "unusable cases")] == [
+        str(gate[k]) for k in ("pairs", "required_pairs", "unusable_cases")
+    ]
+    assert latency["statistic"] == "median ratio"
+    assert (latency["resamples"], latency["seed"]) == (str(gate["resamples"]), str(gate["seed"]))
+    assert latency["detail"] == gate["detail"]
+    assert found["total tokens"]["increase"] == "0.0%"
+    assert not {"baseline", "candidate", "p-value", "difference"} & set(rows[0])
+
+
+def test_the_note_explains_the_rules_and_the_adjusted_confidence(services: Any) -> None:
+    _, body, _ = gate_page(measured(services))
+    for sentence in (
+        "Gates use bootstrap intervals on cases measured in both runs.",
+        "only if the increase exceeds its limit and the whole interval lies above zero",
+        "A gate can pass although its interval reaches beyond the limit; its detail says so.",
+        "An inconclusive gate withholds a pass; it is not a confirmed regression.",
+        "Confidence is adjusted for the number of configured gates (3 here)",
+        "for example, at a 95% overall target, three gates use 98.33% each",
+    ):
+        assert sentence in body
+    _, one, _ = gate_page(one_gate(services))
+    assert "number of configured gates (1 here)" in one
+    # With nothing evaluated there is no interval, and the note does not claim one.
+    rows, stopped, _ = gate_page(measured(services, size=5))
+    assert {row["confidence interval"] for row in rows.values()} == {"not measured"}
+    assert "each computed interval is shown with its own" in stopped
+    assert "each interval is shown" not in stopped and "each interval is shown" not in body
+
+
+def test_an_inconclusive_gate_without_a_number(services: Any) -> None:
+    report = measured(services, size=20, factor=1.0, gates={"latency_ms": 0.1})
+    rows, body, _ = gate_page(report)
+    row = rows["latency"]
+    assert "The gates ran, but none produced a number." in body
+    assert (row["status"], row["outcome"]) == ("no measurement", "inconclusive")
+    assert row["increase"] == row["confidence interval"] == "not measured"
+    assert row["detail"].startswith("latency_ms: only 20 usable pairs")
+    assert "0.0%" not in " ".join(row[k] for k in NUMBERS)
+
+
+def test_all_three_outcomes_are_the_stored_ones(services: Any) -> None:
+    for outcome in ("pass", "regression", "inconclusive"):
+        rows, _, _ = gate_page(one_gate(services, outcome=outcome))
+        assert rows["latency"]["outcome"] == outcome
+
+
+@pytest.mark.parametrize(
+    ("case", "sentence", "status"),
+    [
+        ("stopped", "not evaluated: the comparison stopped before they ran. See Why.",
+         "not evaluated"),
+        ("not compared", "not evaluated: this run was not compared with a baseline.",
+         "not evaluated"),
+        ("no analysis", "Gate results were not recorded.", "unknown"),
+    ],
+)  # fmt: skip
+def test_gates_without_results_say_why(
+    services: Any, case: str, sentence: str, status: str
+) -> None:
+    if case == "stopped":
+        report = measured(services, size=5)
+    elif case == "no analysis":
+        older = gated(services).model_copy(update={"analysis": None})
+        report = {"explanation": build_explanation(older)}
+    else:
+        run = services.runs.get(gated(services).candidate_run_id)
+        report = {"explanation": build_explanation(None, run=run)}
+    rows, body, _ = gate_page(report)
+    assert sentence in body
+    for row in rows.values():
+        assert row["status"] == status
+        assert row["outcome"] == ("unknown" if status == "unknown" else "not evaluated")
+        assert row["increase"] in ("unknown", "not measured")
+        assert row["usable pairs"] == row["detail"] == "not recorded"
+        assert row["allowed increase"] == "+10%"
+    text = " ".join(cell for row in rows.values() for cell in row.values())
+    assert not {"pass", "regression", "inconclusive"} & set(text.split())
+
+
+@pytest.mark.parametrize(
+    ("block", "sentence"),
+    [
+        ({"status": "not_configured", "reason": None, "gates": []},
+         "No measurement gates were configured."),
+        ({"status": "unknown", "reason": None, "gates": None},
+         "Whether gates were configured is unknown."),
+        ({"status": "evaluated", "reason": None, "gates": []}, "No gates are listed."),
+        ({"status": "evaluated", "reason": None}, "No gate list is recorded."),
+        ({"status": "not_evaluated", "reason": "new_reason", "gates": None},
+         "Gates were not evaluated (reason: new reason)."),
+        ({"status": "new_status", "reason": None, "gates": []}, "Gate status: new status."),
+        ({}, "Measurement results were not recorded."),
+        (None, "Measurement results were not recorded."),
+    ],
+)  # fmt: skip
+def test_a_section_without_a_table_explains_itself(block: Any, sentence: str) -> None:
+    rows, body, table_rows = gate_page({"explanation": {"measurements": block}})
+    assert table_rows == [] and rows == {}
+    assert sentence in body
+    assert "bootstrap" not in body
+
+
+def test_a_missing_single_result_is_unknown(services: Any) -> None:
+    report = measured(services)
+    gate = report["explanation"]["measurements"]["gates"][0]
+    gate.update(dict.fromkeys(set(gate) - {"metric", "limit", "quantity"}), status="unknown")
+    rows, _, _ = gate_page(report)
+    row = rows["cost (USD)"]
+    assert row["status"] == row["outcome"] == row["increase"] == "unknown"
+    assert rows["latency"]["outcome"] == "regression"
+
+
+def test_absent_fields_are_named_not_invented(services: Any) -> None:
+    report = one_gate(services)
+    report["explanation"]["measurements"]["gates"] = [{"metric": "latency_ms"}]
+    (row,) = gate_page(report)[0].values()
+    assert row["status"] == "unknown"
+    assert [row[k] for k in GATE_COLUMNS[2:]] == ["not recorded"] * 11
+    partial = one_gate(services, interval={"low": None, "high": 0.2})
+    assert gate_page(partial)[0]["latency"]["confidence interval"] == "not recorded"
+    bare = one_gate(services, interval={"low": -0.1, "high": 0.2})
+    assert gate_page(bare)[0]["latency"]["confidence interval"] == "-10.0% to +20.0%"
+
+
+def test_unknown_values_and_hostile_text_are_shown_as_text(services: Any) -> None:
+    hostile = "<script>x</script><img src=x onerror=y>\"'&"
+    report = one_gate(
+        services, metric=hostile, status="odd_status", outcome="odd_outcome",
+        statistic="odd_ratio", detail=hostile,
+    )  # fmt: skip
+    page = results.gates(report)
+    (row,) = gate_page(report)[0].values()
+    assert row["metric"] == row["detail"] == hostile
+    assert (row["status"], row["outcome"]) == ("odd status", "odd outcome")
+    assert row["statistic"] == "odd ratio"
+    assert not {tag for tag, _ in Page(page).tags} & {"script", "img", "a"}
+
+
+def test_gates_appear_on_the_page_in_order(services: Any) -> None:
+    policy = RegressionPolicy(max_relative_increase={"total_tokens": 0.1})
+    found = judge(services, provider(), provider(), policy, data=dataset(40))
+    text = render_html(report_of(services, found))
+    page = Page(text)
+    assert page.order.index("categories") + 1 == page.order.index("gates")
+    assert page.order.index("gates") + 1 == page.order.index("metrics")
+    assert page.table("gates")["total tokens"][:2] == ["measured", "pass"]
+    assert not {tag for tag, _ in page.tags} & {"script", "link", "img"}
+    assert not any(k in ("src", "href") or k.startswith("on") for _, a in page.tags for k in a)
+    assert "default-src 'none'; style-src 'unsafe-inline'" in text
+    assert "#gates td:first-child" in text and "#gates td:last-child{min-width" in text
