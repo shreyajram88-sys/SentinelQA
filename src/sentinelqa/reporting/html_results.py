@@ -159,6 +159,105 @@ def evaluators(report: Report) -> str:
     return section("evaluators", title, paragraph(note), table(head, rows))
 
 
+def categories(report: Report) -> str:
+    """The engine's per-category results, in its order. It records no confirmation for them."""
+    title = "Category results"
+    explanation = report["explanation"]
+    block = explanation["categories"]
+    if not block["items"]:
+        return section("categories", title, paragraph(_no_categories(explanation)))
+    single = block["reason"] == "single_category"
+    body = [paragraph(_category_note(single))]
+    limits = "" if single else _category_limits(explanation.get("thresholds"))
+    if limits:
+        body.append(paragraph(limits))
+    head = (
+        "category", "paired cases", "excluded", "baseline", "candidate", "difference",
+        "observed change", "p-value", "adjusted p-value", "confirmation",
+    )  # fmt: skip
+    rows = [_category_row(item, single) for item in block["items"]]
+    return section("categories", title, *body, table(head, rows))
+
+
+def _category_note(single: bool) -> str:
+    adjustment = (
+        "No category rule or adjustment was applied: there is only one category."
+        if single
+        else "Adjusted p-values are shared with the evaluators."
+    )
+    return (
+        f"Rates cover cases evaluated in both runs. {adjustment} A category regression requires "
+        "a drop beyond the limit as well as the statistical evidence the engine requires, and "
+        "the report does not record which category, if any, confirmed one. See Why. "
+        "Categories have no confidence intervals."
+    )
+
+
+def _category_limits(thresholds: dict[str, Any] | None) -> str:
+    """When a category drop counts, from the stored limits. Empty if any part is not stored."""
+    derived = (thresholds or {}).get("derived") or {}
+    confirmed = derived.get("category_confirmed_drop")
+    unconfirmed = derived.get("category_unconfirmed_drop")
+    if confirmed is None or unconfirmed is None:
+        return ""
+    first = f"A drop beyond {_exact_share(confirmed)} is a regression once confirmed"
+    # Equal when one category limit was configured for both, or when the default logic yields
+    # equal values, as it does for a pass-rate limit of 10% or more.
+    if confirmed == unconfirmed:
+        return (
+            f"The limit is the same for every category. {first}, and withholds a pass "
+            "whatever its p-value."
+        )
+    level = derived.get("raw_evidence_level")
+    if level is None:
+        return ""  # without it the sentence would leave a condition out
+    return (
+        f"The limits are the same for every category. {first}, and already withholds a pass "
+        f"if its unadjusted p-value is at or below {level:.12g}. A drop beyond "
+        f"{_exact_share(unconfirmed)} withholds a pass whatever its p-value."
+    )
+
+
+def _category_row(item: dict[str, Any], single: bool) -> tuple[str, ...]:
+    paired = item["status"] != "no_paired_cases"
+    pairs = str(item["pairs"]) if paired else f"{item['pairs']} ({words(item['status'])})"
+    difference = item["difference"]
+    if difference is None:
+        change = "unknown"
+    else:
+        change = "declined" if difference < 0 else "rose" if difference > 0 else "no change"
+    return (
+        item["name"],
+        pairs,
+        str(item["excluded"]),
+        _rate(item["baseline_rate"]),
+        _rate(item["candidate_rate"]),
+        "unknown" if difference is None else signed(difference),
+        change,
+        _p_value(item["p_value"]),
+        "not applied" if single else _p_value(item["adjusted_p_value"]),
+        # Never inferred from the verdict or from a reason: the engine records none.
+        "not recorded per category",
+    )
+
+
+def _rate(value: float | None) -> str:
+    return "unknown" if value is None else percent(value)
+
+
+def _no_categories(explanation: dict[str, Any]) -> str:
+    block = explanation["categories"]
+    if block["reason"] == "not_compared":
+        return "No categories were compared: this run was not compared with a baseline."
+    if block["reason"] == "comparison_stopped":
+        classification = explanation["classification"]
+        named = words(classification) if classification else "unknown"
+        return f"No categories were compared (classification: {named}). See Why."
+    if block["status"] == "unknown":
+        return "Category results were not recorded."
+    return "No category results are recorded."
+
+
 def _no_rates(explanation: dict[str, Any]) -> str:
     if not explanation["compared"]:
         return "No rates were compared: this run was not compared with a baseline."

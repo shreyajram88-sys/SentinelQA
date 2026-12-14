@@ -24,7 +24,7 @@ tr:nth-child(even) td{background:#f7f9fb}
 #summary td,#run td{overflow-wrap:anywhere}
 #summary td:first-child,#run td:first-child,#overall td:first-child,#metrics td:first-child{
 color:#52606d;white-space:nowrap}
-#evaluators td:first-child{overflow-wrap:anywhere;min-width:10rem}
+#evaluators td:first-child,#categories td:first-child{overflow-wrap:anywhere;min-width:10rem}
 #run table{width:100%;min-width:34rem}
 #cases table{width:100%;min-width:40rem}
 .verdict{max-width:none;margin:.5rem 0 1rem;padding:.6rem 1rem;font-size:1.35rem;font-weight:700;
@@ -46,6 +46,7 @@ _SECTIONS = (
     results.thresholds,
     results.overall,
     results.evaluators,
+    results.categories,
     sections.run_metrics,
     sections.cases,
 )

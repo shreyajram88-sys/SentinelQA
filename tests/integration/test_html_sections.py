@@ -26,7 +26,8 @@ from sentinelqa.reporting.json_report import build_report
 from sentinelqa.workflows import open_services
 
 SECTIONS = [
-    "summary", "why", "method", "run", "thresholds", "overall", "evaluators", "metrics", "cases"
+    "summary", "why", "method", "run", "thresholds", "overall", "evaluators", "categories",
+    "metrics", "cases"
 ]  # fmt: skip
 
 
