@@ -1,74 +1,62 @@
 """Self-contained HTML report. Every value is escaped; there are no scripts or remote assets."""
 
-from html import escape
 from typing import Any
 
-_STYLE = """body{font:14px system-ui,sans-serif;margin:2rem;max-width:70rem}
-table{border-collapse:collapse;margin:.5rem 0 1.5rem}
-td,th{border:1px solid #ccc;padding:.3rem .6rem;text-align:left;vertical-align:top}
-.verdict{font-size:1.4rem;font-weight:700}"""
+from sentinelqa.reporting import html_sections as sections
+
+_STYLE = """:root{color-scheme:light}
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2933;background:#fff;
+margin:0;padding:2rem;overflow-wrap:break-word}
+main{max-width:75rem;margin:0 auto}
+h1{font-size:1.6rem;line-height:1.25;margin:0 0 1.5rem;color:#102a43}
+h2{font-size:1.15rem;line-height:1.3;margin:2.25rem 0 .75rem;padding-bottom:.35rem;
+border-bottom:2px solid #d5dce4;color:#102a43;overflow-wrap:anywhere}
+h3{font-size:.95rem;margin:1rem 0 .35rem;color:#3e4c59}
+p{margin:.5rem 0;max-width:60rem}
+ul{margin:.25rem 0;padding-left:1.25rem}
+li{margin:.35rem 0;max-width:60rem;overflow-wrap:anywhere}
+.scroll{overflow-x:auto;margin:.5rem 0}
+table{border-collapse:collapse;font-size:.9rem;line-height:1.4}
+th,td{border:1px solid #d5dce4;padding:.45rem .75rem;text-align:left;vertical-align:top}
+th{background:#e4eaf1;color:#102a43;font-weight:600}
+tr:nth-child(even) td{background:#f7f9fb}
+#summary td,#run td{overflow-wrap:anywhere}
+#summary td:first-child,#run td:first-child,#metrics td:first-child{color:#52606d;
+white-space:nowrap}
+#run table{width:100%;min-width:34rem}
+#cases table{width:100%;min-width:40rem}
+.verdict{max-width:none;margin:.5rem 0 1rem;padding:.6rem 1rem;font-size:1.35rem;font-weight:700;
+border:1px solid #829ab1;border-left-width:6px;border-radius:4px;background:#f0f4f8}
+.verdict-pass{color:#14532d;background:#ecfdf3;border-color:#2f855a}
+.verdict-regression{color:#7f1d1d;background:#fef2f2;border-color:#c53030}
+.verdict-improvement{color:#0b4251;background:#e6f6f9;border-color:#0e7490}
+.verdict-inconclusive{color:#633806;background:#fefbe6;border-color:#b7791f}
+@media (max-width:40rem){body{padding:1rem}h1{font-size:1.35rem}th,td{padding:.35rem .5rem}
+.verdict{font-size:1.15rem}}"""
+# The order a reader needs: the outcome, why, and then the detail behind it.
+_SECTIONS = (
+    sections.summary,
+    sections.why,
+    sections.method,
+    sections.run_and_dataset,
+    sections.run_metrics,
+    sections.comparison_rates,
+    sections.cases,
+)
 
 
 def render_html(report: dict[str, Any]) -> str:
-    run, comparison = report["run"], report["comparison"]
-    config, metrics = run["config"], run["metrics"] or {}
+    title = sections.text(report["run"]["run_id"])
     parts = [
         "<!DOCTYPE html>",
         '<html lang="en"><head><meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
         '<meta http-equiv="Content-Security-Policy" '
         "content=\"default-src 'none'; style-src 'unsafe-inline'\">",
-        f"<title>SentinelQA run {_text(run['run_id'])}</title><style>{_STYLE}</style></head><body>",
+        f"<title>SentinelQA run {title}</title><style>{_STYLE}</style></head><body>",
+        "<main>",
         "<h1>SentinelQA evaluation report</h1>",
+        *(build(report) for build in _SECTIONS),
+        "</main></body></html>",
     ]
-    if comparison:
-        parts += [
-            f'<p class="verdict">Verdict: {_text(comparison["verdict"].upper())}</p>',
-            "<ul>" + "".join(f"<li>{_text(r)}</li>" for r in comparison["reasons"]) + "</ul>",
-        ]
-    parts.append(f"<p>{_text(report['method_note'])}</p>")
-    keys = (
-        "dataset_name", "dataset_version", "dataset_hash", "prompt_name", "prompt_version",
-        "prompt_hash", "suite_name", "provider", "model", "seed", "git_commit",
-    )  # fmt: skip
-    info = [("run_id", run["run_id"]), ("created_at", run["created_at"])]
-    info += [(key, config[key]) for key in keys]
-    evaluators = ", ".join(f"{e['evaluator_id']} ({e['version']})" for e in config["evaluators"])
-    info.append(("evaluators", evaluators))
-    parts += ["<h2>Run</h2>", _table(("field", "value"), info)]
-    parts += ["<h2>Metrics</h2>", _table(("metric", "value"), metrics.items())]
-    if comparison and comparison["deltas"]:
-        rows = [
-            (d["metric"], f"{d['baseline']:.1%}", f"{d['candidate']:.1%}", f"{d['delta']:+.1%}",
-             f"{d['allowed_drop']:.1%}", "yes" if d["regressed"] else "no")
-            for d in comparison["deltas"]
-        ]  # fmt: skip
-        head = ("metric", "baseline", "candidate", "difference", "allowed drop", "regressed")
-        parts += [f"<h2>Against baseline {_text(comparison['baseline_name'])}</h2>"]
-        parts += [_table(head, rows)]
-    cases = [
-        (
-            case["case_id"],
-            case["category"],
-            case["status"],
-            "; ".join(f"{s['evaluator']}: {s['reason']}" for s in case["scores"] if not s["passed"])
-            or case["error"]
-            or "",
-            case.get("response", "(not stored)"),
-        )
-        for case in report["cases"]
-    ]
-    columns = ("case", "category", "status", "failures", "response")
-    parts += ["<h2>Cases</h2>", _table(columns, cases), "</body></html>"]
     return "\n".join(parts) + "\n"
-
-
-def _text(value: object) -> str:
-    return escape("" if value is None else str(value))
-
-
-def _table(head: tuple[str, ...], rows: Any) -> str:
-    header = "".join(f"<th>{_text(cell)}</th>" for cell in head)
-    body = "".join(
-        "<tr>" + "".join(f"<td>{_text(cell)}</td>" for cell in row) + "</tr>" for row in rows
-    )
-    return f"<table><tr>{header}</tr>{body}</table>"
