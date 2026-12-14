@@ -1,5 +1,8 @@
 """The comparison sections of the HTML report repeat what the explanation holds."""
 
+import html
+import json
+import re
 from collections.abc import Iterator
 from typing import Any
 
@@ -17,6 +20,7 @@ from sentinelqa.providers.resilient import ResilientProvider
 from sentinelqa.reporting import html_results as results
 from sentinelqa.reporting.explanation import build_explanation
 from sentinelqa.reporting.html_report import render_html
+from sentinelqa.reporting.json_report import render_json
 from sentinelqa.workflows import open_services
 
 LIMITS = "limit used by the tests"
@@ -1088,9 +1092,715 @@ def test_totals_sit_between_gates_and_metrics_and_metrics_are_unchanged(services
     text = render_html(report)
     page = Page(text)
     at = page.order.index("totals")
-    assert page.order[at - 1 : at + 2] == ["gates", "totals", "metrics"]
+    assert page.order[at - 1 : at + 2] == ["gates", "totals", "exclusions"]
     assert page.table("totals")["estimated cost (USD)"][0] == "1,234,567.5"
     assert page.table("metrics")["estimated_cost_usd"] == ["1.23457e+06 USD"]  # as before
     assert not {tag for tag, _ in page.tags} & {"script", "link", "img"}
     assert "default-src 'none'; style-src 'unsafe-inline'" in text
     assert "#totals td:first-child" in text
+
+
+# --- the list cap -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("size", "shown", "note"),
+    [
+        (0, 0, ""),
+        (1, 1, ""),
+        (199, 199, ""),
+        (200, 200, ""),
+        (201, 200, "1 more is in the JSON report."),
+        (202, 200, "2 more are in the JSON report."),
+        (100_000, 200, "99800 more are in the JSON report."),
+    ],
+)
+def test_a_long_list_is_cut_at_two_hundred_in_its_own_order(
+    size: int, shown: int, note: str
+) -> None:
+    items = list(range(size, 0, -1))  # deliberately not ascending
+    original = list(items)
+    first, more = results.capped(items)
+    assert (list(first), more) == (original[:shown], note)
+    assert items == original  # the source is never cut
+
+
+# --- excluded cases ---------------------------------------------------------------------
+
+EXCLUSION_COLUMNS = ["case ID", "category", "baseline status", "candidate status"]
+
+
+def exclusions_page(report: dict[str, Any]) -> tuple[list[list[str]], str, dict[str, str]]:
+    """The listed cases, the section text and the summary counts."""
+    page = Page(results.exclusions(report))
+    rows = page.rows["exclusions"]
+    counts: dict[str, str] = {}
+    if rows and rows[0] == ["measure", "value"]:
+        counts = {row[0]: row[1] for row in rows[1:4]}
+        rows = rows[4:]
+    return rows, page.text["exclusions"], counts
+
+
+def excluding(services: Any, down: range, size: int = 20) -> dict[str, Any]:
+    tolerant = RegressionPolicy(max_error_rate=1.0)
+    found = judge(services, provider(), provider(down=down), tolerant, data=dataset(size))
+    report: dict[str, Any] = report_of(services, found)
+    return report
+
+
+def with_block(services: Any, **changes: Any) -> dict[str, Any]:
+    report = excluding(services, range(2))
+    report["explanation"]["exclusions"].update(changes)
+    return report
+
+
+def items_of(count: int) -> list[dict[str, str]]:
+    return [
+        {
+            "case_id": f"z{count - n:05}",
+            "category": "a",
+            "baseline": "passed",
+            "candidate": "errored",
+        }
+        for n in range(count)
+    ]
+
+
+def test_excluded_cases_are_listed_with_their_stored_counts(services: Any) -> None:
+    report = excluding(services, range(3))
+    block = report["explanation"]["exclusions"]
+    rows, body, counts = exclusions_page(report)
+    assert rows[0] == EXCLUSION_COLUMNS
+    assert rows[1:] == [["c000", "a", "passed", "errored"], ["c001", "a", "passed", "errored"],
+                        ["c002", "a", "passed", "errored"]]  # fmt: skip
+    assert counts == {
+        "paired cases": str(block["paired"]),
+        "excluded cases": "3",
+        "previously passing, now excluded": "3",
+    }
+    assert "An excluded case can also be an errored case." in body
+    assert "more are in the JSON" not in body
+    # Three different values, so that no field can stand in for another.
+    block.update(paired=41, total=7, previously_passing_now_excluded=2)
+    assert exclusions_page(report)[2] == {
+        "paired cases": "41",
+        "excluded cases": "7",
+        "previously passing, now excluded": "2",
+    }
+
+
+def test_no_exclusions_is_a_real_zero(services: Any) -> None:
+    rows, body, counts = exclusions_page(excluding(services, range(0)))
+    assert rows == [] and "No cases were excluded." in body
+    assert counts["excluded cases"] == "0" and counts["previously passing, now excluded"] == "0"
+
+
+@pytest.mark.parametrize(
+    ("status", "reason", "sentence"),
+    [
+        ("not_evaluated", "not_compared", "this run was not compared with a baseline."),
+        ("not_evaluated", "invalid_comparison",
+         "Cases were not checked for exclusion (reason: invalid comparison)."),
+        ("not_evaluated", "new_reason", "(reason: new reason)."),
+        ("not_evaluated", None, "Cases were not checked for exclusion."),
+        ("unknown", None, "Exclusion information is unknown."),
+        ("new_status", "new_reason", "Exclusion status: new status (reason: new reason)."),
+        (None, None, "Exclusion status was not recorded."),
+    ],
+)  # fmt: skip
+def test_each_status_is_explained_and_null_counts_are_not_zero(
+    services: Any, status: str | None, reason: str | None, sentence: str
+) -> None:
+    report = with_block(
+        services, status=status, reason=reason, paired=None, total=None,
+        previously_passing_now_excluded=None, items=None,
+    )  # fmt: skip
+    rows, body, counts = exclusions_page(report)
+    assert rows == [] and sentence in body
+    assert "0" not in counts.values() and "No cases were excluded." not in body
+    assert set(counts.values()) <= {"not recorded"}
+
+
+def test_the_real_reports_without_exclusion_results_say_why(services: Any) -> None:
+    changed = report_of(services, SCENARIOS["dataset changed"](services))
+    assert "(reason: invalid comparison)." in exclusions_page(changed)[1]
+    run_id = gated(services).candidate_run_id
+    alone = report_of(services, None, run_id)
+    rows, body, counts = exclusions_page(alone)
+    assert rows == [] and counts == {} and "not compared with a baseline" in body
+
+
+@pytest.mark.parametrize(
+    "change",
+    [lambda e: e.pop("exclusions"), lambda e: e.update(exclusions=None),
+     lambda e: e.update(exclusions={})],
+    ids=["no block", "null block", "empty block"],
+)  # fmt: skip
+def test_a_missing_exclusion_block_is_not_recorded(services: Any, change: Any) -> None:
+    report = excluding(services, range(2))
+    change(report["explanation"])
+    rows, body, counts = exclusions_page(report)
+    assert rows == [] and counts == {}
+    assert "Exclusion results were not recorded." in body
+
+
+def test_missing_fields_are_said_to_be_missing(services: Any) -> None:
+    report = excluding(services, range(2))
+    block = report["explanation"]["exclusions"]
+    for key in ("paired", "total", "previously_passing_now_excluded", "items"):
+        del block[key]
+    rows, body, counts = exclusions_page(report)
+    assert set(counts.values()) == {"not recorded"}
+    assert rows == [] and "The list of excluded cases was not recorded." in body
+    partial = with_block(services, items=[{"case_id": "x"}])
+    assert exclusions_page(partial)[0][1] == ["x", "not recorded", "not recorded", "not recorded"]
+    unlisted = with_block(services, items=[], total=2)
+    assert "No excluded cases are listed." in exclusions_page(unlisted)[1]
+
+
+def test_every_side_status_is_shown_and_unknown_ones_are_kept(services: Any) -> None:
+    states = ["passed", "failed", "errored", "unscored", "missing", "new_state"]
+    items = [
+        {"case_id": state, "category": "a", "baseline": state, "candidate": state}
+        for state in states
+    ]
+    rows = exclusions_page(with_block(services, items=items))[0]
+    shown = [row[2] for row in rows[1:]]
+    assert shown == ["passed", "failed", "errored", "unscored", "missing", "new state"]
+
+
+@pytest.mark.parametrize("count", [1, 199, 200, 201, 5000])
+def test_the_list_is_capped_but_the_counts_are_not(services: Any, count: int) -> None:
+    report = with_block(services, items=items_of(count), total=count)
+    rows, body, counts = exclusions_page(report)
+    assert [row[0] for row in rows[1:]] == [i["case_id"] for i in items_of(count)][:200]
+    assert counts["excluded cases"] == str(count)
+    assert len(report["explanation"]["exclusions"]["items"]) == count
+    if count <= 200:
+        assert "in the JSON report" not in body
+    else:
+        more = "1 more is" if count == 201 else f"{count - 200} more are"
+        assert f"{more} in the JSON report." in body
+
+
+def test_a_real_run_with_many_exclusions_keeps_them_all_in_json(services: Any) -> None:
+    report = excluding(services, range(250), size=300)
+    rows, body, counts = exclusions_page(report)
+    assert len(rows) == 201 and counts["excluded cases"] == "250"
+    assert rows[1][0] == "c000" and rows[200][0] == "c199"
+    assert "50 more are in the JSON report." in body
+    stored = json.loads(render_json(report))["explanation"]["exclusions"]["items"]
+    assert len(stored) == 250
+
+
+def test_hostile_case_names_stay_text(services: Any) -> None:
+    hostile = "<script>x</script>\"'&<img src=x onerror=y>"
+    items = [{"case_id": hostile, "category": hostile, "baseline": hostile, "candidate": "passed"}]
+    listed = with_block(services, items=items)
+    assert exclusions_page(listed)[0][1][:3] == [hostile, hostile, hostile]
+    # A reason is only shown when the cases were not checked.
+    unchecked = with_block(
+        services, status="not_evaluated", reason=hostile, paired=None, total=None,
+        previously_passing_now_excluded=None, items=None,
+    )  # fmt: skip
+    assert f"(reason: {hostile})." in exclusions_page(unchecked)[1]
+    for report in (listed, unchecked):
+        tags = Page(results.exclusions(report)).tags
+        assert not {tag for tag, _ in tags} & {"script", "img", "a"}
+        assert not any(name.startswith("on") for _, attrs in tags for name in attrs)
+
+
+def test_the_section_sits_between_totals_and_metrics(services: Any) -> None:
+    text = render_html(excluding(services, range(2)))
+    page = Page(text)
+    at = page.order.index("exclusions")
+    assert page.order[at - 1 : at + 2] == ["totals", "exclusions", "errors"]
+    assert "limitations" not in page.order
+    assert not {tag for tag, _ in page.tags} & {"script", "link", "img"}
+    assert not any(k in ("src", "href") or k.startswith("on") for _, a in page.tags for k in a)
+    assert "default-src 'none'; style-src 'unsafe-inline'" in text
+    assert "#exclusions .scroll~.scroll td:first-child" in text  # the list, not the counts
+
+
+# --- execution errors -------------------------------------------------------------------
+
+SIDES = ["candidate", "baseline"]
+
+
+def error_tables(report: dict[str, Any]) -> tuple[dict[str, list[list[str]]], str]:
+    """Each table's rows without the header, keyed by its second column; and the text."""
+    text = results.errors(report)
+    found = {}
+    for block in re.findall(r"<table>(.*?)</table>", text, re.S):
+        rows = [
+            [html.unescape(c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)]
+            for row in re.findall(r"<tr>(.*?)</tr>", block, re.S)
+        ]
+        found[rows[0][1]] = rows[1:]
+    return found, Page(text).text["errors"]
+
+
+def failing(services: Any) -> dict[str, Any]:
+    """The baseline cannot run one case, the candidate two."""
+    tolerant = RegressionPolicy(max_error_rate=0.5)
+    found = judge(services, provider(down=[0]), provider(down=[1, 2]), tolerant)
+    report: dict[str, Any] = report_of(services, found)
+    return report
+
+
+def with_sides(services: Any, candidate: dict[str, Any], baseline: dict[str, Any]) -> Any:
+    report = failing(services)
+    report["explanation"]["errors"]["candidate"].update(candidate)
+    report["explanation"]["errors"]["baseline"].update(baseline)
+    return report
+
+
+def groups(key: str, names: list[str], per: int = 1) -> list[dict[str, Any]]:
+    return [
+        {key: name, "total": per, "case_ids": [f"{name}-{n}" for n in range(per)]} for name in names
+    ]
+
+
+def test_both_runs_are_summarised_candidate_first(services: Any) -> None:
+    tables, body = error_tables(failing(services))
+    assert tables["error information"] == [
+        ["candidate", "evaluated", "completed", "20", "2"],
+        ["baseline", "evaluated", "completed", "20", "1"],
+    ]
+    assert tables["cause"] == [
+        ["candidate", "provider:server", "2"],
+        ["baseline", "provider:server", "1"],
+    ]
+    assert tables["case ID"] == [
+        ["candidate", "c001", "provider:server"],
+        ["candidate", "c002", "provider:server"],
+        ["baseline", "c000", "provider:server"],
+    ]
+    assert "No evaluator failures are listed." in body
+    assert "A case listed here can also appear under Excluded cases." in body
+    assert "recorded cases only" not in body and "No execution errors" not in body
+
+
+def test_no_errors_is_said_only_of_an_evaluated_zero(services: Any) -> None:
+    found = judge(services, provider(), provider())
+    tables, body = error_tables(report_of(services, found))
+    assert [row[4] for row in tables["error information"]] == ["0", "0"]
+    for side in SIDES:
+        assert f"No execution errors were recorded for the {side}." in body
+    assert "No causes are listed." in body and "cause" not in tables
+
+
+@pytest.mark.parametrize(
+    ("status", "reason", "shown"),
+    [
+        ("evaluated", None, "evaluated"),
+        ("no_applicable_results", None, "no results were recorded"),
+        ("unknown", None, "unknown: results not supplied"),
+        ("not_evaluated", "not_compared", "not evaluated because no comparison was made"),
+        ("not_evaluated", "new_reason", "not evaluated (new_reason)"),
+        ("new_status", "new_reason", "new_status (new_reason)"),
+        (None, None, "not recorded"),
+    ],
+)
+def test_each_error_status_is_named_and_unknown_is_never_zero(
+    services: Any, status: str | None, reason: str | None, shown: str
+) -> None:
+    empty: dict[str, Any] = {
+        "status": status, "reason": reason, "run_status": None, "recorded_cases": None,
+        "errored_cases": None, "by_cause": None, "evaluator_failures": None,
+    }  # fmt: skip
+    if status == "no_applicable_results":
+        empty.update(recorded_cases=0, errored_cases=0, by_cause=[], evaluator_failures=[])
+    tables, body = error_tables(with_sides(services, empty, empty))
+    count = "0" if status == "no_applicable_results" else "not recorded"
+    assert tables["error information"] == [
+        [side, shown, "not recorded", count, count] for side in SIDES
+    ]
+    assert "No execution errors were recorded" not in body
+    assert "cause" not in tables and "case ID" not in tables
+    if count == "not recorded":
+        assert "Causes are not available; see the summary above." in body
+
+
+def test_without_a_comparison_the_baseline_was_not_evaluated(services: Any) -> None:
+    run_id = gated(services).candidate_run_id
+    tables, _ = error_tables(report_of(services, None, run_id))
+    baseline = tables["error information"][1]
+    assert baseline[1] == "not evaluated because no comparison was made"
+    assert baseline[2:] == ["not recorded"] * 3
+
+
+@pytest.mark.parametrize("state", ["pending", "running", "failed", "new_state"])
+def test_a_run_that_is_not_complete_says_what_the_counts_cover(services: Any, state: str) -> None:
+    tables, body = error_tables(with_sides(services, {"run_status": state}, {}))
+    assert tables["error information"][0][2] == state
+    assert f"The candidate run status is {state}: counts cover the recorded cases only." in body
+    assert "The baseline run status" not in body
+
+
+@pytest.mark.parametrize(
+    "change",
+    [lambda e: e.pop("errors"), lambda e: e.update(errors=None), lambda e: e.update(errors={})],
+    ids=["no block", "null block", "empty block"],
+)
+def test_a_missing_error_block_is_not_recorded(services: Any, change: Any) -> None:
+    report = failing(services)
+    change(report["explanation"])
+    tables, body = error_tables(report)
+    assert tables == {} and "Error information was not recorded." in body
+
+
+def test_missing_sides_and_fields_are_named(services: Any) -> None:
+    report = failing(services)
+    del report["explanation"]["errors"]["baseline"]
+    candidate = report["explanation"]["errors"]["candidate"]
+    del candidate["by_cause"], candidate["evaluator_failures"]
+    tables, body = error_tables(report)
+    assert tables["error information"][1] == ["baseline", *["not recorded"] * 4]
+    assert "The causes for the candidate were not recorded." in body
+    assert "The evaluator failures for the candidate were not recorded." in body
+    bare = with_sides(services, {"by_cause": [{"cause": None, "total": None}]}, {})
+    tables, body = error_tables(bare)
+    assert tables["cause"][0] == ["candidate", "not recorded", "not recorded"]
+    assert "Case IDs were not recorded for some causes." in body
+
+
+def test_causes_and_evaluators_keep_their_codes_and_order(services: Any) -> None:
+    codes = ["provider:budget_exceeded", "evaluator", "prompt_render", "a_new:code"]
+    report = with_sides(
+        services,
+        {"by_cause": groups("cause", codes, 2), "errored_cases": 8,
+         "evaluator_failures": [
+             {"evaluator": "z_check", "total": 2, "case_ids": ["x", "y"]},
+             {"evaluator": "a_check", "total": 1, "case_ids": ["x"]},
+         ]},
+        {"by_cause": groups("cause", ["unspecified"])},
+    )  # fmt: skip
+    tables, body = error_tables(report)
+    assert [row[1] for row in tables["cause"]] == [*codes, "unspecified"]
+    assert tables["evaluator"] == [["candidate", "z_check", "2"], ["candidate", "a_check", "1"]]
+    assert "these counts overlap" in body
+    assert [row[1:] for row in tables["case ID"][:2]] == [
+        ["provider:budget_exceeded-0", "provider:budget_exceeded"],
+        ["provider:budget_exceeded-1", "provider:budget_exceeded"],
+    ]
+    assert [row[0] for row in tables["case ID"]] == ["candidate"] * 8 + ["baseline"]
+
+
+def test_a_case_that_failed_two_evaluators_is_listed_once(services: Any) -> None:
+    data = dataset(20)
+    first, *others = data.cases
+    unscorable = data.model_copy(
+        update={"cases": (first.model_copy(update={"expected": None}), *others)}
+    )
+    suite = EvaluationSuite(
+        name="s",
+        evaluators=(
+            EvaluatorSpec(id="second", type="exact_match"),
+            EvaluatorSpec(id="first", type="exact_match"),
+        ),
+    )
+    run = services.evaluation.run(unscorable, PROMPT, suite, provider())
+    tables, _ = error_tables(report_of(services, None, run.run_id))
+    assert tables["evaluator"] == [["candidate", "first", "1"], ["candidate", "second", "1"]]
+    assert tables["case ID"] == [["candidate", "c000", "evaluator"]]
+    assert tables["error information"][0][4] == "1"
+
+
+@pytest.mark.parametrize("table_name", ["cause", "evaluator", "case ID"])
+@pytest.mark.parametrize(("candidate", "baseline"), [(150, 50), (150, 51), (400, 30)])
+def test_each_error_table_has_its_own_shared_cap(
+    services: Any, table_name: str, candidate: int, baseline: int
+) -> None:
+    def side(prefix: str, count: int) -> dict[str, Any]:
+        names = [f"{prefix}{count - n:04}" for n in range(count)]  # deliberately descending
+        if table_name == "cause":
+            return {"by_cause": groups("cause", names), "errored_cases": count}
+        if table_name == "evaluator":
+            return {"evaluator_failures": groups("evaluator", names)}
+        cases = {"cause": "evaluator", "total": count, "case_ids": names}
+        return {"by_cause": [cases], "errored_cases": count}
+
+    report = with_sides(services, side("c", candidate), side("b", baseline))
+    before = json.dumps(report["explanation"]["errors"])
+    tables, body = error_tables(report)
+    everything = [f"c{candidate - n:04}" for n in range(candidate)]
+    everything += [f"b{baseline - n:04}" for n in range(baseline)]
+    assert [row[1] for row in tables[table_name]] == everything[:200]
+    more = candidate + baseline - 200
+    if more <= 0:
+        assert "in the JSON report" not in body
+    else:
+        assert body.count("in the JSON report") == (2 if table_name == "cause" else 1)
+        phrase = "1 more is" if more == 1 else f"{more} more are"
+        assert f"{phrase} in the JSON report." in body
+    if table_name != "evaluator":
+        assert [row[4] for row in tables["error information"]] == [str(candidate), str(baseline)]
+    assert json.dumps(report["explanation"]["errors"]) == before
+
+
+def test_hostile_error_names_stay_text_and_messages_stay_out(services: Any) -> None:
+    hostile = "<script>x</script>\"'&<img src=x onerror=y>"
+    failure = groups("evaluator", [hostile])
+    report = with_sides(
+        services,
+        {"by_cause": [{"cause": hostile, "total": 1, "case_ids": [hostile]}],
+         "evaluator_failures": failure, "status": hostile, "run_status": hostile,
+         "message": "SECRET-message", "response": "SECRET-response"},
+        {},
+    )  # fmt: skip
+    report["cases"][1]["error"] = "SECRET-raw-exception"
+    tables, body = error_tables(report)
+    assert tables["case ID"][0] == ["candidate", hostile, hostile]
+    assert tables["evaluator"][0][1] == hostile
+    assert tables["error information"][0][1:3] == [hostile, hostile]
+    text = results.errors(report)
+    assert "SECRET" not in text
+    tags = Page(text).tags
+    assert not {tag for tag, _ in tags} & {"script", "img", "a"}
+    assert not any(name.startswith("on") for _, attrs in tags for name in attrs)
+
+
+def test_execution_errors_follow_the_excluded_cases(services: Any) -> None:
+    report = failing(services)
+    text = render_html(report)
+    page = Page(text)
+    at = page.order.index("errors")
+    assert page.order[at - 1 : at + 2] == ["exclusions", "errors", "drift"]
+    assert page.order.index("metrics") + 1 == page.order.index("cases")
+    assert not {tag for tag, _ in page.tags} & {"script", "link", "img"}
+    assert "default-src 'none'; style-src 'unsafe-inline'" in text
+    assert "#errors .scroll~.scroll td:nth-child(2)" in text
+
+
+# --- dataset drift ----------------------------------------------------------------------
+
+DRIFT_LISTS = ["added", "removed", "changed"]
+ALL_EMPTY = "The dataset content differs, but no case is listed."
+NOT_COUNTED = "Category counts were not recorded."
+
+
+def cells(chunk: str) -> list[list[str]]:
+    """The rows of the tables in a piece of markup, without their header rows."""
+    return [
+        [html.unescape(c) for c in re.findall(r"<td>(.*?)</td>", row, re.S)]
+        for row in re.findall(r"<tr>(.*?)</tr>", chunk, re.S)
+        if "<td>" in row
+    ]
+
+
+def drift_parts(report: dict[str, Any]) -> tuple[dict[str, list[list[str]]], str]:
+    """Table rows before the first subheading ("") and under each one; and the text."""
+    text = results.drift(report)
+    head, *chunks = text.split("<h3>")
+    found = {"": cells(head)}
+    for chunk in chunks:
+        title, rest = chunk.split("</h3>", 1)
+        found[title] = cells(rest)
+    return found, Page(text).text["drift"]
+
+
+def drifted(services: Any, **changes: Any) -> dict[str, Any]:
+    """A real report of a changed dataset (one case added, removed and edited), then overridden."""
+    data = dataset(20)
+    first, second, *others = data.cases
+    edited = second.model_copy(update={"expected": "other"})
+    added = first.model_copy(update={"case_id": "extra", "category": "c"})
+    after = data.model_copy(update={"cases": (edited, *others, added)})
+    found = judge(services, provider(), provider(), data=data, new_data=after)
+    report: dict[str, Any] = report_of(services, found)
+    report["explanation"]["drift"].update(changes)
+    return report
+
+
+def test_a_changed_dataset_lists_each_kind_of_change(services: Any) -> None:
+    parts, body = drift_parts(drifted(services))
+    assert "Dataset content differs." in body
+    assert parts[""] == [["added", "1"], ["removed", "1"], ["changed", "1"]]
+    assert parts["Added cases"] == [["extra"]]
+    assert parts["Removed cases"] == [["c000"]]
+    assert parts["Changed cases"] == [["c001"]]
+    assert parts["Cases per category"] == [["a", "10", "9"], ["b", "10", "10"], ["c", "0", "1"]]
+    assert ALL_EMPTY not in body and "in the JSON report" not in body
+
+
+def test_a_type_only_change_is_not_called_no_change(services: Any) -> None:
+    def flagged(value: float) -> DatasetVersion:
+        data = dataset(20)
+        cases = tuple(
+            c.model_copy(update={"inputs": {**c.inputs, "flag": value}}) for c in data.cases
+        )
+        return DatasetVersion(name=data.name, cases=cases)
+
+    found = judge(services, provider(), provider(), data=flagged(1), new_data=flagged(1.0))
+    report = report_of(services, found)
+    block = report["explanation"]["drift"]
+    assert block["status"] == "changed"
+    assert [block[name] for name in DRIFT_LISTS] == [[], [], []]
+    parts, body = drift_parts(report)
+    assert ALL_EMPTY in body and "Dataset content differs." in body
+    assert parts[""] == [[name, "0"] for name in DRIFT_LISTS]
+    assert list(parts) == ["", "Cases per category"]
+    assert not re.search(r"(?i)no (dataset )?changes|no cases changed|identical", body)
+
+
+@pytest.mark.parametrize(
+    ("status", "sentence"),
+    [
+        ("unchanged", "The dataset hashes match."),
+        ("unknown", "Dataset drift could not be established."),
+        (
+            "not_compared",
+            "No drift was checked: this run was not compared with a baseline.",
+        ),
+        ("new_status", "Drift status: new_status."),
+        (None, "Drift status was not recorded."),
+    ],
+)
+def test_a_status_without_lists_is_one_sentence(
+    services: Any, status: str | None, sentence: str
+) -> None:
+    empty = dict.fromkeys([*DRIFT_LISTS, "category_counts"])
+    text = results.drift(drifted(services, status=status, **empty))
+    assert text.count("<p>") == 1 and sentence in html.unescape(text)
+    assert "<table>" not in text and "<h3>" not in text
+
+
+def test_the_real_statuses_without_a_change(services: Any) -> None:
+    found = judge(services, provider(), provider())
+    _, body = drift_parts(report_of(services, found))
+    assert "The dataset hashes match." in body
+    _, body = drift_parts(report_of(services, None, found.candidate_run_id))
+    assert "not compared with a baseline" in body
+
+
+@pytest.mark.parametrize(
+    "change",
+    [lambda e: e.pop("drift"), lambda e: e.update(drift=None), lambda e: e.update(drift={})],
+    ids=["no block", "null block", "empty block"],
+)
+def test_a_missing_drift_block_is_not_recorded(services: Any, change: Any) -> None:
+    report = drifted(services)
+    change(report["explanation"])
+    text = results.drift(report)
+    assert "Dataset drift was not recorded." in text and "<table>" not in text
+
+
+@pytest.mark.parametrize("status", ["unchanged", "new_status", None])
+def test_stored_lists_are_shown_and_never_set_the_status(services: Any, status: str | None) -> None:
+    parts, body = drift_parts(drifted(services, status=status, removed=None, changed=[]))
+    assert "Dataset content differs." not in body and ALL_EMPTY not in body
+    assert parts["Added cases"] == [["extra"]]
+    assert parts[""] == [["added", "1"], ["removed", "not recorded"], ["changed", "0"]]
+    assert "No changed cases are listed." in body
+    assert "was not recorded." not in body.replace("Drift status was not recorded.", "")
+
+
+@pytest.mark.parametrize("name", DRIFT_LISTS)
+@pytest.mark.parametrize("missing", ["null", "absent"])
+def test_an_unrecorded_list_is_not_zero(services: Any, name: str, missing: str) -> None:
+    report = drifted(services, added=[], removed=[], changed=[])
+    block = report["explanation"]["drift"]
+    if missing == "null":
+        block[name] = None
+    else:
+        del block[name]
+    parts, body = drift_parts(report)
+    assert dict(parts[""])[name] == "not recorded"
+    assert f"The list of {name} cases was not recorded." in body
+    assert ALL_EMPTY not in body
+    for other in set(DRIFT_LISTS) - {name}:
+        assert dict(parts[""])[other] == "0" and f"No {other} cases are listed." in body
+
+
+@pytest.mark.parametrize(
+    ("added", "removed", "changed"), [(200, 201, 430), (201, 430, 200), (430, 200, 201)]
+)
+def test_each_drift_list_has_its_own_cap(
+    services: Any, added: int, removed: int, changed: int
+) -> None:
+    sizes = {"added": added, "removed": removed, "changed": changed}
+    # deliberately descending: the page must keep the stored order
+    stored = {name: [f"{name}{size - n:04}" for n in range(size)] for name, size in sizes.items()}
+    report = drifted(services, **stored)
+    before = json.dumps(report["explanation"]["drift"])
+    parts, body = drift_parts(report)
+    assert parts[""] == [[name, str(size)] for name, size in sizes.items()]
+    for name in sizes:
+        title = f"{name.capitalize()} cases"
+        assert [row[0] for row in parts[title]] == stored[name][:200]
+    assert body.count("in the JSON report") == 2
+    assert "1 more is in the JSON report." in body
+    assert "230 more are in the JSON report." in body
+    assert json.dumps(report["explanation"]["drift"]) == before
+
+
+def counted(services: Any, counts: Any, status: str = "changed") -> tuple[list[list[str]], str]:
+    parts, body = drift_parts(drifted(services, status=status, category_counts=counts))
+    return parts.get("Cases per category", []), body
+
+
+def test_a_category_on_one_side_only_is_zero_on_the_other(services: Any) -> None:
+    rows, _ = counted(services, {"baseline": {"B": 2, "a": 1}, "candidate": {"a": 3, "c": 4}})
+    assert rows == [["B", "2", "0"], ["a", "1", "3"], ["c", "0", "4"]]
+
+
+@pytest.mark.parametrize("side", ["null", "absent", "empty"])
+def test_a_category_map_that_is_not_there_is_not_zero(services: Any, side: str) -> None:
+    counts: dict[str, Any] = {"baseline": {"a": 1}}
+    if side != "absent":
+        counts["candidate"] = None if side == "null" else {}
+    rows, _ = counted(services, counts)
+    assert rows == [["a", "1", "not recorded"]]
+
+
+def test_a_null_category_value_is_not_recorded(services: Any) -> None:
+    rows, _ = counted(services, {"baseline": {"a": None}, "candidate": {"a": 0}})
+    assert rows == [["a", "not recorded", "0"]]
+
+
+@pytest.mark.parametrize(
+    "counts", [None, {}, {"baseline": {}, "candidate": None}], ids=["null", "empty", "no maps"]
+)
+def test_missing_category_counts_are_said_to_be_missing(services: Any, counts: Any) -> None:
+    rows, body = counted(services, counts)
+    assert rows == [] and NOT_COUNTED in body
+
+
+def test_every_category_is_listed(services: Any) -> None:
+    names = {f"g{n:04}": 1 for n in range(250)}
+    rows, body = counted(services, {"baseline": names, "candidate": names}, status="unchanged")
+    assert [row[0] for row in rows] == list(names)
+    assert "in the JSON report" not in body
+
+
+def test_hostile_case_ids_and_categories_stay_text(services: Any) -> None:
+    hostile = "<script>x</script>\"'&<img src=x onerror=y>"
+    report = drifted(
+        services,
+        status=hostile,
+        added=[hostile],
+        category_counts={"baseline": {hostile: 1}, "candidate": {}},
+    )
+    parts, body = drift_parts(report)
+    assert parts["Added cases"] == [[hostile]]
+    assert parts["Cases per category"] == [[hostile, "1", "not recorded"]]
+    assert f"Drift status: {hostile}." in body
+    tags = Page(results.drift(report)).tags
+    assert not {tag for tag, _ in tags} & {"script", "img", "a"}
+    assert not any(name.startswith("on") for _, attrs in tags for name in attrs)
+
+
+def test_dataset_drift_follows_the_execution_errors(services: Any) -> None:
+    report = drifted(services)
+    before = render_json(report)
+    text = render_html(report)
+    page = Page(text)
+    at = page.order.index("drift")
+    assert page.order[at - 1 : at + 2] == ["errors", "drift", "metrics"]
+    assert "limitations" not in page.order
+    assert not {tag for tag, _ in page.tags} & {"script", "link", "img"}
+    assert not any(k in ("src", "href") or k.startswith("on") for _, a in page.tags for k in a)
+    assert "default-src 'none'; style-src 'unsafe-inline'" in text
+    assert "#drift td:first-child{overflow-wrap:anywhere;min-width:10rem}" in text
+    assert render_json(report) == before

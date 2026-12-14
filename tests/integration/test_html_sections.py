@@ -27,7 +27,7 @@ from sentinelqa.workflows import open_services
 
 SECTIONS = [
     "summary", "why", "method", "run", "thresholds", "overall", "evaluators", "categories",
-    "gates", "totals",
+    "gates", "totals", "exclusions", "errors", "drift",
     "metrics", "cases"
 ]  # fmt: skip
 
