@@ -4,6 +4,7 @@ Every figure is one the report already holds, mostly in its explanation. Nothing
 judges, and the report records no pass or fail for a setting, so none is shown.
 """
 
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 
@@ -471,6 +472,280 @@ def _comparability(flag: bool | None) -> str:
             "comparable."
         )
     return "It is not established that latency was measured the same way in both runs."
+
+
+LIST_LIMIT = 200  # entries a list shows on the page; the JSON report keeps them all
+
+
+def capped[Item](items: Sequence[Item]) -> tuple[Sequence[Item], str]:
+    """The first entries in their own order, and what to say about the rest (or nothing)."""
+    more = len(items) - LIST_LIMIT
+    if more <= 0:
+        return items, ""
+    are = "is" if more == 1 else "are"
+    return items[:LIST_LIMIT], f"{more} more {are} in the JSON report."
+
+
+def exclusions(report: Report) -> str:
+    """The cases without a pass or fail on both sides, as recorded."""
+    title = "Excluded cases"
+    block = report["explanation"].get("exclusions")
+    if not block:
+        return section("exclusions", title, paragraph("Exclusion results were not recorded."))
+    status = block.get("status")
+    sentence = _exclusion_status(status, block.get("reason"))
+    body = [paragraph(sentence)] if sentence else []
+    counts = [
+        ("paired cases", block.get("paired")),
+        ("excluded cases", block.get("total")),
+        ("previously passing, now excluded", block.get("previously_passing_now_excluded")),
+    ]
+    # Where the cases were never checked, a table of empty counts would say nothing.
+    checked = status not in ("not_evaluated", "unknown")
+    if checked or any(value is not None for _, value in counts):
+        rows = [(name, _recorded(value)) for name, value in counts]
+        body.append(table(("measure", "value"), rows))
+    items = block.get("items")
+    if items:
+        body += _exclusion_list(items)
+    elif items is not None:
+        none = status == "evaluated" and block.get("total") == 0
+        body.append(
+            paragraph("No cases were excluded." if none else "No excluded cases are listed.")
+        )
+    elif checked:
+        body.append(paragraph("The list of excluded cases was not recorded."))
+    return section("exclusions", title, *body)
+
+
+def _exclusion_status(status: str | None, reason: str | None) -> str:
+    """Why the counts may be absent. An evaluated result needs no sentence."""
+    if status == "evaluated":
+        return ""
+    if status == "not_evaluated":
+        start = "Cases were not checked for exclusion"
+        if reason == "not_compared":
+            return f"{start}: this run was not compared with a baseline."
+        return f"{start} (reason: {words(reason)})." if reason else f"{start}."
+    if status == "unknown":
+        return "Exclusion information is unknown."
+    if status is None:
+        return "Exclusion status was not recorded."
+    named = f" (reason: {words(reason)})" if reason else ""
+    return f"Exclusion status: {words(status)}{named}."
+
+
+def _exclusion_list(items: list[dict[str, Any]]) -> list[str]:
+    shown, more = capped(items)
+    rows = [
+        (
+            _recorded(item.get("case_id")),
+            _recorded(item.get("category")),
+            _side(item.get("baseline")),
+            _side(item.get("candidate")),
+        )
+        for item in shown
+    ]
+    head = ("case ID", "category", "baseline status", "candidate status")
+    body = [paragraph("An excluded case can also be an errored case."), table(head, rows)]
+    return body + ([paragraph(more)] if more else [])
+
+
+def _side(value: str | None) -> str:
+    return words(value) if value else "not recorded"
+
+
+_SIDES = ("candidate", "baseline")  # the order in every error table
+_ERROR_STATUS = {
+    "evaluated": "evaluated",
+    "no_applicable_results": "no results were recorded",
+    "unknown": "unknown: results not supplied",
+}
+
+
+def errors(report: Report) -> str:
+    """Execution errors of each run, as stored: codes, identifiers and counts only."""
+    title = "Execution errors"
+    block = report["explanation"].get("errors")
+    if not block:
+        return section("errors", title, paragraph("Error information was not recorded."))
+    sides = [(name, block.get(name) or {}) for name in _SIDES]
+    body = [_error_summary(sides)]
+    for name, side in sides:
+        state, count = side.get("run_status"), side.get("errored_cases")
+        if count is not None and state is not None and state != "completed":
+            body.append(
+                paragraph(
+                    f"The {name} run status is {state}: counts cover the recorded cases only."
+                )
+            )
+        if side.get("status") == "evaluated" and count == 0:
+            body.append(paragraph(f"No execution errors were recorded for the {name}."))
+
+    causes = [
+        (name, _recorded(group.get("cause")), _recorded(group.get("total")))
+        for name, side in sides
+        for group in side.get("by_cause") or []
+    ]
+    failures = [
+        (name, _recorded(group.get("evaluator")), _recorded(group.get("total")))
+        for name, side in sides
+        for group in side.get("evaluator_failures") or []
+    ]
+    # Each errored case is in exactly one cause group, so this lists it once.
+    affected = [
+        (name, case_id, _recorded(group.get("cause")))
+        for name, side in sides
+        for group in side.get("by_cause") or []
+        for case_id in group.get("case_ids") or []
+    ]
+
+    body += _error_part(
+        "Errors by cause", ("run", "cause", "cases"), causes,
+        _no_groups(sides, "by_cause", "causes"), _unrecorded(sides, "by_cause", "causes"),
+    )  # fmt: skip
+    overlap = (
+        "One case can fail several evaluators, so these counts overlap: they are not unique "
+        "cases and are not added to the errored cases."
+    )
+    body += _error_part(
+        "Evaluator failures", ("run", "evaluator", "affected cases"), failures,
+        _no_groups(sides, "evaluator_failures", "evaluator failures"),
+        _unrecorded(sides, "evaluator_failures", "evaluator failures"),
+        note=overlap,
+    )  # fmt: skip
+    partial = any(
+        not group.get("case_ids") for _, side in sides for group in side.get("by_cause") or []
+    )
+    body += _error_part(
+        "Affected cases", ("run", "case ID", "cause"), affected,
+        _no_groups(sides, "by_cause", "affected cases"),
+        ["Case IDs were not recorded for some causes."] if partial else [],
+        note="A case listed here can also appear under Excluded cases.",
+    )  # fmt: skip
+    return section("errors", title, *body)
+
+
+def _error_summary(sides: list[tuple[str, dict[str, Any]]]) -> str:
+    head = ("run", "error information", "run status", "recorded cases", "errored cases")
+    rows = [
+        (
+            name,
+            _error_status(side.get("status"), side.get("reason")),
+            _recorded(side.get("run_status")),
+            _recorded(side.get("recorded_cases")),
+            _recorded(side.get("errored_cases")),
+        )
+        for name, side in sides
+    ]
+    return table(head, rows)
+
+
+def _error_status(status: str | None, reason: str | None) -> str:
+    """A status or reason this page does not know is shown as its code."""
+    if status is None:
+        return "not recorded"
+    if status == "not_evaluated" and reason == "not_compared":
+        return "not evaluated because no comparison was made"
+    known = _ERROR_STATUS.get(status, "not evaluated" if status == "not_evaluated" else status)
+    return f"{known} ({reason})" if reason else known
+
+
+def _no_groups(sides: list[tuple[str, dict[str, Any]]], key: str, what: str) -> str:
+    """What to say for an empty table: nothing listed, or nothing known."""
+    if any(side.get(key) is not None for _, side in sides):
+        return f"No {what} are listed."
+    return f"{what.capitalize()} are not available; see the summary above."
+
+
+def _unrecorded(sides: list[tuple[str, dict[str, Any]]], key: str, what: str) -> list[str]:
+    """Runs that were evaluated but hold no list, so that the table is not read as complete."""
+    return [
+        f"The {what} for the {name} were not recorded."
+        for name, side in sides
+        if side.get("status") == "evaluated" and side.get(key) is None
+    ]
+
+
+def _error_part(
+    title: str,
+    head: tuple[str, ...],
+    rows: Sequence[tuple[str, ...]],
+    empty: str,
+    gaps: list[str],
+    note: str = "",
+) -> list[str]:
+    """One table with its own cap across both runs."""
+    body = [f"<h3>{text(title)}</h3>", *(paragraph(gap) for gap in gaps)]
+    if not rows:
+        return body + [paragraph(empty)]
+    shown, more = capped(rows)
+    body += [paragraph(note)] if note else []
+    body.append(table(head, shown))
+    return body + ([paragraph(more)] if more else [])
+
+
+_DRIFT_STATUS = {
+    "changed": "Dataset content differs.",
+    "unchanged": "The dataset hashes match.",
+    "unknown": "Dataset drift could not be established.",
+    "not_compared": "No drift was checked: this run was not compared with a baseline.",
+}
+_DRIFT_LISTS = ("added", "removed", "changed")
+
+
+def drift(report: Report) -> str:
+    """How the datasets differ, as stored. The status is never worked out from the lists."""
+    title = "Dataset drift"
+    block = report["explanation"].get("drift")
+    if not block:
+        return section("drift", title, paragraph("Dataset drift was not recorded."))
+    status = block.get("status")
+    if status is None:
+        sentence = "Drift status was not recorded."
+    else:
+        sentence = _DRIFT_STATUS.get(status, f"Drift status: {status}.")
+    changed = status == "changed"
+    lists = [(name, block.get(name)) for name in _DRIFT_LISTS]
+    body = [paragraph(sentence)]
+    if changed or any(ids is not None for _, ids in lists):
+        counts = [(name, _recorded(None if ids is None else len(ids))) for name, ids in lists]
+        body.append(table(("change", "cases"), counts))
+        # A change of type only, such as 1 to 1.0, alters the hash but lists no case.
+        if changed and all(ids == [] for _, ids in lists):
+            body.append(paragraph("The dataset content differs, but no case is listed."))
+        else:
+            for name, ids in lists:
+                body += _drift_list(name, ids, changed)
+    body += _category_counts(block.get("category_counts"), changed)
+    return section("drift", title, *body)
+
+
+def _drift_list(name: str, ids: list[str] | None, changed: bool) -> list[str]:
+    head = f"<h3>{text(name.capitalize())} cases</h3>"
+    if ids is None:
+        missing = f"The list of {name} cases was not recorded."
+        return [head, paragraph(missing)] if changed else []
+    if not ids:
+        return [head, paragraph(f"No {name} cases are listed.")]
+    shown, more = capped(ids)
+    body = [head, table(("case ID",), [(case_id,) for case_id in shown])]
+    return body + ([paragraph(more)] if more else [])
+
+
+def _category_counts(counts: dict[str, Any] | None, changed: bool) -> list[str]:
+    """Every category of either dataset. A map that holds any counts every case of its side."""
+    sides = [(counts or {}).get(name) or {} for name in ("baseline", "candidate")]
+    names = sorted(set().union(*sides))
+    head = "<h3>Cases per category</h3>"
+    if not names:
+        missing = paragraph("Category counts were not recorded.")
+        return [head, missing] if changed or counts is not None else []
+    rows = [
+        (name, *(_recorded(side.get(name, 0) if side else None) for side in sides))
+        for name in names
+    ]
+    return [head, table(("category", "baseline", "candidate"), rows)]
 
 
 def _no_rates(explanation: dict[str, Any]) -> str:
