@@ -8,11 +8,14 @@ from typing import Any
 
 from sentinelqa.domain.evaluation import (
     Analysis,
+    CategoryResult,
     Comparison,
     MetricDelta,
     MetricTest,
     RegressionPolicy,
 )
+from sentinelqa.domain.runs import CaseResult, CaseStatus, RunRecord
+from sentinelqa.domain.statistics import Exclusion, Observation
 from sentinelqa.engine.regression_detector import (
     PASS_RATE,
     REFERENCE_LEVEL,
@@ -40,8 +43,19 @@ CAUSE_LABELS = {
 }
 
 
-def build_explanation(comparison: Comparison | None) -> dict[str, Any]:
-    """The `explanation` section of a report. A run that was not compared has no verdict."""
+def build_explanation(
+    comparison: Comparison | None,
+    *,
+    run: RunRecord | None = None,
+    baseline: RunRecord | None = None,
+    results: list[CaseResult] | None = None,
+    baseline_results: list[CaseResult] | None = None,
+) -> dict[str, Any]:
+    """The `explanation` section of a report. A run that was not compared has no verdict.
+
+    The run records show the status of each run and tell an unchanged dataset from one with no
+    drift summary. The case results are only used to count execution errors.
+    """
     if comparison is None:
         return {
             "compared": False,
@@ -52,6 +66,14 @@ def build_explanation(comparison: Comparison | None) -> dict[str, Any]:
             "thresholds": None,
             "metrics_evaluated": False,
             "metrics": [],
+            "categories": _categories(None),
+            "drift": _drift(None, run, baseline),
+            "exclusions": _exclusions(None),
+            "errors": {
+                # Without a comparison there is no baseline to look at.
+                "baseline": _not_counted("not_evaluated", "not_compared", baseline),
+                "candidate": _errors(results, run),
+            },
         }
     analysis = comparison.analysis
     return {
@@ -70,6 +92,13 @@ def build_explanation(comparison: Comparison | None) -> dict[str, Any]:
         # True only if the engine tested them: deltas can exist without any test.
         "metrics_evaluated": bool(analysis and analysis.metrics),
         "metrics": _metrics(comparison),
+        "categories": _categories(comparison),
+        "drift": _drift(comparison, run, baseline),
+        "exclusions": _exclusions(comparison),
+        "errors": {
+            "baseline": _errors(baseline_results, baseline),
+            "candidate": _errors(results, run),
+        },
     }
 
 
@@ -147,3 +176,167 @@ def _metric(
         "worst_case_difference": test.worst_case_difference if test else None,
         "unevaluated_limit": unevaluated_limit(policy, delta.allowed_drop),
     }
+
+
+def _categories(comparison: Comparison | None) -> dict[str, Any]:
+    """The engine's per-category results, in its order, and why there may be none."""
+    reason = None
+    items: list[dict[str, Any]] = []
+    if comparison is None:
+        status, reason = "not_evaluated", "not_compared"
+    elif comparison.analysis is None:
+        status = "unknown"
+    else:
+        items = [_category(result) for result in comparison.analysis.categories]
+        if not items:
+            status, reason = "not_evaluated", "comparison_stopped"
+        elif len(items) == 1:
+            # Rates exist, but the engine applies no category rule to a single category.
+            status, reason = "no_applicable_results", "single_category"
+        else:
+            status = "evaluated"
+    return {"status": status, "reason": reason, "items": items}
+
+
+def _category(result: CategoryResult) -> dict[str, Any]:
+    difference = result.difference
+    return {
+        "name": result.category,
+        "status": "paired" if result.pairs else "no_paired_cases",
+        "pairs": result.pairs,
+        "excluded": result.excluded,
+        "baseline_rate": result.baseline_rate,
+        "candidate_rate": result.candidate_rate,
+        "difference": difference,
+        "p_value": result.p_value,
+        "adjusted_p_value": result.adjusted_p_value,
+        "observed_decline": None if difference is None else difference < 0,
+        # The engine does not record which category confirmed a regression.
+        "confirmed_regression": None,
+    }
+
+
+def _drift(
+    comparison: Comparison | None, run: RunRecord | None, baseline: RunRecord | None
+) -> dict[str, Any]:
+    """How the two datasets differ. Nothing is listed unless the engine summarised it."""
+    empty = {"added": None, "removed": None, "changed": None, "category_counts": None}
+    if comparison is None:
+        return {"status": "not_compared", **empty}
+    summary = comparison.analysis.drift if comparison.analysis else None
+    if summary:
+        return {
+            "status": "changed",
+            "added": list(summary.added),
+            "removed": list(summary.removed),
+            "changed": list(summary.changed),
+            "category_counts": {
+                "baseline": dict(sorted(summary.baseline_categories.items())),
+                "candidate": dict(sorted(summary.candidate_categories.items())),
+            },
+        }
+    # No summary does not mean no drift. Only equal hashes of the compared runs show that.
+    unchanged = (
+        run is not None
+        and baseline is not None
+        and (run.run_id, baseline.run_id)
+        == (comparison.candidate_run_id, comparison.baseline_run_id)
+        # Two empty hashes are equal but identify nothing.
+        and bool(run.config.dataset_hash)
+        and run.config.dataset_hash == baseline.config.dataset_hash
+    )
+    return {"status": "unchanged" if unchanged else "unknown", **empty}
+
+
+def _exclusions(comparison: Comparison | None) -> dict[str, Any]:
+    """Whole cases without a pass or fail on both sides, as the engine listed them.
+
+    Counts are null, not zero, when the cases were never paired.
+    """
+    status, reason = "evaluated", None
+    analysis = comparison.analysis if comparison else None
+    if comparison is None:
+        status, reason = "not_evaluated", "not_compared"
+    elif analysis is None:
+        status = "unknown"
+    elif not (analysis.paired_cases or analysis.excluded):
+        # Every matched case is either paired or excluded, so none were matched.
+        status, reason = "not_evaluated", analysis.classification.value
+    if analysis is None or status != "evaluated":
+        return {
+            "status": status,
+            "reason": reason,
+            "paired": None,
+            "total": None,
+            "previously_passing_now_excluded": None,
+            "items": None,
+        }
+    return {
+        "status": status,
+        "reason": reason,
+        "paired": analysis.paired_cases,
+        "total": len(analysis.excluded),
+        "previously_passing_now_excluded": sum(map(_was_passing, analysis.excluded)),
+        "items": [
+            {
+                "case_id": item.case_id,
+                "category": item.category,
+                "baseline": item.baseline.value,
+                "candidate": item.candidate.value,
+            }
+            for item in analysis.excluded
+        ],
+    }
+
+
+def _was_passing(item: Exclusion) -> bool:
+    gone = (Observation.ERRORED, Observation.MISSING)
+    return item.baseline is Observation.PASSED and item.candidate in gone
+
+
+def _errors(results: list[CaseResult] | None, run: RunRecord | None) -> dict[str, Any]:
+    """Execution errors among the recorded results of one run, as codes and ids only.
+
+    A run that stopped early has fewer results than its dataset has cases.
+    """
+    if results is None:
+        return _not_counted("unknown", None, run)
+    causes: dict[str, list[str]] = {}
+    failures: dict[str, list[str]] = {}
+    errored = 0
+    for result in results:
+        if result.status is CaseStatus.ERRORED:
+            errored += 1
+            # The recorded category only: the error kind of a generation is not the cause.
+            causes.setdefault(result.error_category or "unspecified", []).append(result.case_id)
+        for name in {score.evaluator.evaluator_id for score in result.scores if score.error}:
+            failures.setdefault(name, []).append(result.case_id)
+    return {
+        "status": "evaluated" if results else "no_applicable_results",
+        "reason": None,
+        "run_status": run.status.value if run else None,
+        "recorded_cases": len(results),
+        "errored_cases": errored,
+        "by_cause": _grouped("cause", causes),
+        "evaluator_failures": _grouped("evaluator", failures),
+    }
+
+
+def _not_counted(status: str, reason: str | None, run: RunRecord | None) -> dict[str, Any]:
+    """Counts that cannot be established are null, never zero."""
+    return {
+        "status": status,
+        "reason": reason,
+        "run_status": run.status.value if run else None,
+        "recorded_cases": None,
+        "errored_cases": None,
+        "by_cause": None,
+        "evaluator_failures": None,
+    }
+
+
+def _grouped(key: str, groups: dict[str, list[str]]) -> list[dict[str, Any]]:
+    return [
+        {key: name, "total": len(ids), "case_ids": sorted(ids)}
+        for name, ids in sorted(groups.items())
+    ]
