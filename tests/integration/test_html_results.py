@@ -851,9 +851,246 @@ def test_gates_appear_on_the_page_in_order(services: Any) -> None:
     text = render_html(report_of(services, found))
     page = Page(text)
     assert page.order.index("categories") + 1 == page.order.index("gates")
-    assert page.order.index("gates") + 1 == page.order.index("metrics")
+    assert page.order.index("gates") + 1 == page.order.index("totals")
     assert page.table("gates")["total tokens"][:2] == ["measured", "pass"]
     assert not {tag for tag, _ in page.tags} & {"script", "link", "img"}
     assert not any(k in ("src", "href") or k.startswith("on") for _, a in page.tags for k in a)
     assert "default-src 'none'; style-src 'unsafe-inline'" in text
     assert "#gates td:first-child" in text and "#gates td:last-child{min-width" in text
+
+
+# --- run totals -----------------------------------------------------------------------
+
+ROWS = [
+    "mean latency", "latency basis", "total tokens", "token basis", "estimated cost (USD)",
+    "cost basis",
+]  # fmt: skip
+ENTRIES = {"latency": "mean_ms", "tokens": "total", "cost": "estimated_usd"}
+VALUE_ROW = {"latency": "mean latency", "tokens": "total tokens", "cost": "estimated cost (USD)"}
+BASIS_ROW = {"latency": "latency basis", "tokens": "token basis", "cost": "cost basis"}
+
+
+def totals_page(report: dict[str, Any]) -> tuple[dict[str, list[str]], str, list[list[str]]]:
+    page = Page(results.run_totals(report))
+    rows = page.rows["totals"]
+    return {row[0]: row[1:] for row in rows[1:]}, page.text["totals"], rows
+
+
+def compared_runs(services: Any, **options: Any) -> dict[str, Any]:
+    found: dict[str, Any] = report_of(services, gated(services, **options))
+    return found
+
+
+def with_entry(services: Any, group: str, value: Any, basis: str, reason: str | None) -> Any:
+    """The candidate's stored entry replaced, to show each basis and reason."""
+    report = compared_runs(services)
+    entry = {ENTRIES[group]: value, "basis": basis, "reason": reason}
+    report["explanation"]["measurements"]["run_totals"]["candidate"][group] = entry
+    return report
+
+
+def cell(report: dict[str, Any], row: str) -> str:
+    return totals_page(report)[0][row][0]
+
+
+def test_both_runs_and_every_row_are_shown(services: Any) -> None:
+    report = compared_runs(services)
+    stored = report["explanation"]["measurements"]["run_totals"]
+    found, body, rows = totals_page(report)
+    assert rows[0] == ["measure", "candidate", "baseline"]
+    assert list(found) == ROWS
+    assert found["mean latency"] == [
+        f"{stored[side]['latency']['mean_ms']:,.1f} ms" for side in ("candidate", "baseline")
+    ]
+    assert found["total tokens"] == [
+        f"{stored[side]['tokens']['total']:,}" for side in ("candidate", "baseline")
+    ]
+    assert found["estimated cost (USD)"][0].replace(",", "") == str(
+        stored["candidate"]["cost"]["estimated_usd"]
+    ).removesuffix(".0")
+    assert found["latency basis"] == ["successful calls not answered by the cache"] * 2
+    assert (
+        found["token basis"] == found["cost basis"] == ["successful calls, cache hits included"] * 2
+    )
+    assert (
+        "Whole-run stored totals, not the gates' paired values. Tokens include a cache hit's "
+        "original count; a cache hit costs 0."
+    ) in body
+
+
+@pytest.mark.parametrize(
+    ("group", "basis", "reason", "shown"),
+    [
+        ("latency", "unknown", "results_not_supplied",
+         "5.0 ms (kept, not checked: results not supplied)"),
+        ("latency", "unknown", "results_incomplete",
+         "5.0 ms (kept, not checked: results incomplete)"),
+        ("latency", "unknown", "cache_hits_present",
+         "5.0 ms (coverage unknown: cache hits present)"),
+        ("tokens", "successful_calls_including_cache_hits", "results_not_supplied",
+         "5 (kept, not checked: results not supplied)"),
+        ("cost", "successful_calls_including_cache_hits", "results_incomplete",
+         "5 (kept, not checked: results incomplete)"),
+        ("cost", "successful_calls_including_cache_hits", "new_reason", "5 (new reason)"),
+    ],
+)  # fmt: skip
+def test_a_value_kept_with_a_reason_shows_both(
+    services: Any, group: str, basis: str, reason: str, shown: str
+) -> None:
+    report = with_entry(services, group, 5, basis, reason)
+    assert cell(report, VALUE_ROW[group]) == shown
+    expected = "unknown" if basis == "unknown" else "successful calls, cache hits included"
+    assert cell(report, BASIS_ROW[group]) == expected
+
+
+@pytest.mark.parametrize(
+    ("group", "basis", "reason", "shown"),
+    [
+        ("latency", "not_measured", "not_measured", "not measured"),
+        ("latency", "unavailable", "not_stored", "no value recorded"),
+        ("latency", "unavailable", "not_compared", "not compared"),
+        ("latency", "unavailable", "run_not_supplied", "run record not supplied"),
+        ("tokens", "successful_calls_including_cache_hits", "unknown_for_some_calls",
+         "unknown: some successful calls did not report it"),
+        ("cost", "successful_calls_including_cache_hits", "not_stored", "no value recorded"),
+        ("cost", "new_basis", "new_reason", "unknown (new reason)"),
+        ("cost", "new_basis", None, "not recorded"),
+    ],
+)  # fmt: skip
+def test_a_missing_value_says_why_and_is_never_zero(
+    services: Any, group: str, basis: str, reason: str | None, shown: str
+) -> None:
+    report = with_entry(services, group, None, basis, reason)
+    assert cell(report, VALUE_ROW[group]) == shown
+    assert cell(report, BASIS_ROW[group]) == "not applicable"
+
+
+def test_an_unknown_basis_is_shown_as_words(services: Any) -> None:
+    report = with_entry(services, "cost", 1.5, "new_basis", None)
+    assert cell(report, "cost basis") == "new basis"
+    report = with_entry(services, "cost", 1.5, None, None)  # type: ignore[arg-type]
+    assert cell(report, "cost basis") == "not recorded"
+
+
+def test_zero_tokens_and_cost_are_real_values(services: Any) -> None:
+    for group in ("tokens", "cost"):
+        report = with_entry(services, group, 0, "successful_calls_including_cache_hits", None)
+        assert cell(report, VALUE_ROW[group]) == "0"
+
+
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [
+        (0.0, "0"), (-0.0, "0"), (2.0, "2"), (2e-07, "0.0000002"),
+        (1234567.891234, "1,234,567.891234"), (1234567.5, "1,234,567.5"),
+        (0.1 + 0.2, "0.30000000000000004"), (1e22, "10,000,000,000,000,000,000,000"),
+    ],
+)  # fmt: skip
+def test_a_cost_is_written_out_in_full(services: Any, value: float, shown: str) -> None:
+    report = with_entry(services, "cost", value, "successful_calls_including_cache_hits", None)
+    assert cell(report, "estimated cost (USD)") == shown
+    stored = report["explanation"]["measurements"]["run_totals"]["candidate"]["cost"]
+    assert stored["estimated_usd"] == value  # formatting does not change what is stored
+
+
+def test_large_token_totals_are_grouped_and_latency_has_one_decimal(services: Any) -> None:
+    report = with_entry(services, "tokens", 12345678, "successful_calls_including_cache_hits", None)
+    assert cell(report, "total tokens") == "12,345,678"
+    report = with_entry(services, "latency", 1234.5678, "uncached_successful_calls", None)
+    assert cell(report, "mean latency") == "1,234.6 ms"
+
+
+@pytest.mark.parametrize(
+    ("flag", "sentence"),
+    [
+        (True, "measured the same way in both runs. That alone does not make them comparable."),
+        (False, "It is not established that latency was measured the same way in both runs."),
+        (None, "Whether latency was measured the same way is not recorded."),
+    ],
+)
+def test_latency_comparability_is_stated_only_as_far_as_it_goes(
+    services: Any, flag: bool | None, sentence: str
+) -> None:
+    report = compared_runs(services)
+    totals = report["explanation"]["measurements"]["run_totals"]
+    totals["latency_comparable"] = flag
+    assert sentence in totals_page(report)[1]
+    del totals["latency_comparable"]
+    assert "is not recorded" in totals_page(report)[1]
+
+
+def test_without_a_comparison_only_the_candidate_is_shown(services: Any) -> None:
+    run_id = gated(services).candidate_run_id
+    found, body, rows = totals_page(report_of(services, None, run_id))
+    assert rows[0] == ["measure", "candidate"]
+    assert all(len(values) == 1 for values in found.values())
+    assert "There is no baseline to compare with." in body
+    assert "measured the same way" not in body
+
+
+def test_a_stopped_comparison_still_shows_its_totals(services: Any) -> None:
+    report = compared_runs(services, size=5)
+    assert report["explanation"]["classification"] == "insufficient_data"
+    found, body, _ = totals_page(report)
+    assert all(value.endswith(" ms") for value in found["mean latency"])
+    assert "not evaluated" not in body
+    assert "That alone does not make them comparable." in body
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda e: e.pop("measurements"),
+        lambda e: e.update(measurements=None),
+        lambda e: e["measurements"].pop("run_totals"),
+        lambda e: e["measurements"].update(run_totals=None),
+    ],
+    ids=["no measurements", "null measurements", "no totals", "null totals"],
+)
+def test_absent_totals_are_said_to_be_absent(services: Any, change: Any) -> None:
+    report = compared_runs(services)
+    change(report["explanation"])
+    found, body, rows = totals_page(report)
+    assert rows == [] and found == {}
+    assert "Run totals were not recorded." in body
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda t: t.pop("candidate"),
+        lambda t: t.update(candidate=None),
+        lambda t: t["candidate"].pop("cost"),
+        lambda t: t["candidate"].update(cost={}),
+    ],
+    ids=["no side", "null side", "no entry", "empty entry"],
+)
+def test_a_partial_record_is_not_filled_in(services: Any, change: Any) -> None:
+    report = compared_runs(services)
+    change(report["explanation"]["measurements"]["run_totals"])
+    found = totals_page(report)[0]
+    assert found["estimated cost (USD)"][0] == found["cost basis"][0] == "not recorded"
+    assert found["estimated cost (USD)"][1] != "not recorded"
+
+
+def test_stored_text_in_totals_is_escaped(services: Any) -> None:
+    hostile = "<script>x</script>\"'&"
+    report = with_entry(services, "cost", None, hostile, hostile)
+    page = results.run_totals(report)
+    assert "script" not in [tag for tag, _ in Page(page).tags]
+    assert hostile in cell(report, "estimated cost (USD)")
+
+
+def test_totals_sit_between_gates_and_metrics_and_metrics_are_unchanged(services: Any) -> None:
+    report = with_entry(
+        services, "cost", 1234567.5, "successful_calls_including_cache_hits", None
+    )  # fmt: skip
+    text = render_html(report)
+    page = Page(text)
+    at = page.order.index("totals")
+    assert page.order[at - 1 : at + 2] == ["gates", "totals", "metrics"]
+    assert page.table("totals")["estimated cost (USD)"][0] == "1,234,567.5"
+    assert page.table("metrics")["estimated_cost_usd"] == ["1.23457e+06 USD"]  # as before
+    assert not {tag for tag, _ in page.tags} & {"script", "link", "img"}
+    assert "default-src 'none'; style-src 'unsafe-inline'" in text
+    assert "#totals td:first-child" in text

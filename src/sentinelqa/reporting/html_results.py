@@ -4,10 +4,12 @@ Every figure is one the report already holds, mostly in its explanation. Nothing
 judges, and the report records no pass or fail for a setting, so none is shown.
 """
 
+from decimal import Decimal
 from typing import Any
 
 from sentinelqa.reporting.html_sections import (
     Report,
+    amount,
     paragraph,
     percent,
     section,
@@ -372,6 +374,103 @@ def _gate_interval(interval: dict[str, Any] | None, unmeasured: str) -> str:
 
 def _recorded(value: object) -> str:
     return "not recorded" if value is None else str(value)
+
+
+# Each run total: its row, the row for its basis, the group and the key that holds the value.
+_RUN_TOTALS = (
+    ("mean latency", "latency basis", "latency", "mean_ms"),
+    ("total tokens", "token basis", "tokens", "total"),
+    ("estimated cost (USD)", "cost basis", "cost", "estimated_usd"),
+)
+_BASES = {
+    "uncached_successful_calls": "successful calls not answered by the cache",
+    "successful_calls_including_cache_hits": "successful calls, cache hits included",
+}
+_NO_VALUE = {
+    "not_stored": "no value recorded",
+    "not_compared": "not compared",
+    "run_not_supplied": "run record not supplied",
+    "not_measured": "not measured",
+    "unknown_for_some_calls": "unknown: some successful calls did not report it",
+}
+_QUALIFIED = {
+    "results_not_supplied": "kept, not checked: results not supplied",
+    "results_incomplete": "kept, not checked: results incomplete",
+    "cache_hits_present": "coverage unknown: cache hits present",
+}
+
+
+def run_totals(report: Report) -> str:
+    """What each whole run stored. No difference between the runs is worked out."""
+    title = "Run totals"
+    explanation = report["explanation"]
+    totals = (explanation.get("measurements") or {}).get("run_totals")
+    if not totals:
+        return section("totals", title, paragraph("Run totals were not recorded."))
+    compared = bool(explanation.get("compared"))
+    sides = ("candidate", "baseline") if compared else ("candidate",)
+    runs = [totals.get(side) or {} for side in sides]
+    rows: list[tuple[str, ...]] = []
+    for label, basis_label, group, key in _RUN_TOTALS:
+        entries = [run.get(group) or {} for run in runs]
+        rows.append((label, *(_stored_total(entry, key, group) for entry in entries)))
+        rows.append((basis_label, *(_basis(entry, key) for entry in entries)))
+    note = (
+        "Whole-run stored totals, not the gates' paired values. Tokens include a cache hit's "
+        "original count; a cache hit costs 0."
+    )
+    closing = (
+        _comparability(totals.get("latency_comparable"))
+        if compared
+        else "There is no baseline to compare with."
+    )
+    return section(
+        "totals", title, paragraph(note), table(("measure", *sides), rows), paragraph(closing)
+    )
+
+
+def _in_full(value: int | float) -> str:
+    """Every digit of the stored number, grouped, without scientific notation.
+
+    The digits are the shortest that identify the stored float, so binary artefacts such as
+    0.30000000000000004 are shown rather than rounded away.
+    """
+    number = Decimal(repr(value))
+    if number == 0:
+        return "0"
+    return format(number, ",f").removesuffix(".0")
+
+
+def _stored_total(entry: dict[str, Any], key: str, group: str) -> str:
+    """One stored value with what limits it, or why there is none. Never a made-up zero."""
+    value, reason = entry.get(key), entry.get("reason")
+    if value is None:
+        if not reason:
+            return "not recorded"
+        return _NO_VALUE.get(reason, f"unknown ({words(reason)})")
+    shown = amount(float(value), "ms") if group == "latency" else _in_full(value)
+    return f"{shown} ({_QUALIFIED.get(reason, words(reason))})" if reason else shown
+
+
+def _basis(entry: dict[str, Any], key: str) -> str:
+    # A basis beside no value would describe nothing. An entry without the key records neither.
+    if key not in entry:
+        return "not recorded"
+    if entry[key] is None:
+        return "not applicable"
+    basis = entry.get("basis")
+    return _BASES.get(basis, words(basis)) if basis else "not recorded"
+
+
+def _comparability(flag: bool | None) -> str:
+    if flag is None:
+        return "Whether latency was measured the same way is not recorded."
+    if flag:
+        return (
+            "Latency was measured the same way in both runs. That alone does not make them "
+            "comparable."
+        )
+    return "It is not established that latency was measured the same way in both runs."
 
 
 def _no_rates(explanation: dict[str, Any]) -> str:
