@@ -25,7 +25,9 @@ from sentinelqa.reporting.html_sections import percent
 from sentinelqa.reporting.json_report import build_report
 from sentinelqa.workflows import open_services
 
-SECTIONS = ["summary", "why", "method", "run", "thresholds", "comparison", "metrics", "cases"]
+SECTIONS = [
+    "summary", "why", "method", "run", "thresholds", "overall", "evaluators", "metrics", "cases"
+]  # fmt: skip
 
 
 class Page(HTMLParser):
@@ -176,7 +178,7 @@ def test_a_run_without_a_comparison(services: Any) -> None:
     assert summary["errored cases (baseline)"] == ["not evaluated (not compared)"]
     assert "not compared with a baseline" in page.text["why"]
     assert page.rows["run"][0] == ["field", "candidate"]
-    assert "No baseline comparison." in page.text["comparison"]
+    assert "No rates were compared" in page.text["overall"]
 
 
 def test_both_runs_are_shown_side_by_side(services: Any) -> None:

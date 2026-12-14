@@ -22,8 +22,9 @@ th,td{border:1px solid #d5dce4;padding:.45rem .75rem;text-align:left;vertical-al
 th{background:#e4eaf1;color:#102a43;font-weight:600}
 tr:nth-child(even) td{background:#f7f9fb}
 #summary td,#run td{overflow-wrap:anywhere}
-#summary td:first-child,#run td:first-child,#metrics td:first-child{color:#52606d;
-white-space:nowrap}
+#summary td:first-child,#run td:first-child,#overall td:first-child,#metrics td:first-child{
+color:#52606d;white-space:nowrap}
+#evaluators td:first-child{overflow-wrap:anywhere;min-width:10rem}
 #run table{width:100%;min-width:34rem}
 #cases table{width:100%;min-width:40rem}
 .verdict{max-width:none;margin:.5rem 0 1rem;padding:.6rem 1rem;font-size:1.35rem;font-weight:700;
@@ -34,7 +35,8 @@ border:1px solid #829ab1;border-left-width:6px;border-radius:4px;background:#f0f
 .verdict-inconclusive{color:#633806;background:#fefbe6;border-color:#b7791f}
 @media (max-width:40rem){body{padding:1rem}h1{font-size:1.35rem}th,td{padding:.35rem .5rem}
 .verdict{font-size:1.15rem}
-#thresholds table{font-size:.8rem}#thresholds th,#thresholds td{padding:.3rem .35rem}}"""
+#thresholds table,#overall table{font-size:.8rem}
+#thresholds th,#thresholds td,#overall th,#overall td{padding:.3rem .35rem}}"""
 # The order a reader needs: the outcome, why, and then the detail behind it.
 _SECTIONS = (
     sections.summary,
@@ -42,7 +44,8 @@ _SECTIONS = (
     sections.method,
     sections.run_and_dataset,
     results.thresholds,
-    sections.comparison_rates,
+    results.overall,
+    results.evaluators,
     sections.run_metrics,
     sections.cases,
 )
