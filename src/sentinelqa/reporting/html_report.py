@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from sentinelqa.reporting import html_results as results
 from sentinelqa.reporting import html_sections as sections
 
 _STYLE = """:root{color-scheme:light}
@@ -32,15 +33,17 @@ border:1px solid #829ab1;border-left-width:6px;border-radius:4px;background:#f0f
 .verdict-improvement{color:#0b4251;background:#e6f6f9;border-color:#0e7490}
 .verdict-inconclusive{color:#633806;background:#fefbe6;border-color:#b7791f}
 @media (max-width:40rem){body{padding:1rem}h1{font-size:1.35rem}th,td{padding:.35rem .5rem}
-.verdict{font-size:1.15rem}}"""
+.verdict{font-size:1.15rem}
+#thresholds table{font-size:.8rem}#thresholds th,#thresholds td{padding:.3rem .35rem}}"""
 # The order a reader needs: the outcome, why, and then the detail behind it.
 _SECTIONS = (
     sections.summary,
     sections.why,
     sections.method,
     sections.run_and_dataset,
-    sections.run_metrics,
+    results.thresholds,
     sections.comparison_rates,
+    sections.run_metrics,
     sections.cases,
 )
 

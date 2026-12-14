@@ -25,7 +25,7 @@ from sentinelqa.reporting.html_sections import percent
 from sentinelqa.reporting.json_report import build_report
 from sentinelqa.workflows import open_services
 
-SECTIONS = ["summary", "why", "method", "run", "metrics", "comparison", "cases"]
+SECTIONS = ["summary", "why", "method", "run", "thresholds", "comparison", "metrics", "cases"]
 
 
 class Page(HTMLParser):
