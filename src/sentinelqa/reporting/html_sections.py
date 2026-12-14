@@ -64,6 +64,15 @@ def percent(value: float) -> str:
     return f"{value:.1%}"
 
 
+def signed(value: float) -> str:
+    """A difference with its direction. Neither zero nor a small one reads as a signed zero."""
+    if value == 0:
+        return "0.0%"
+    if abs(value) < 0.001:
+        return f"{'+' if value > 0 else '-'}<0.1%"
+    return f"{value:+.1%}"
+
+
 def amount(value: float | int, unit: str) -> str:
     if isinstance(value, int) or value == 0:
         shown = str(int(value))
@@ -197,22 +206,6 @@ def run_metrics(report: Report) -> str:
         else:
             rows.append((name, percent(value) if name in _RATES else str(value)))
     return section("metrics", title, table(("metric", "value"), rows))
-
-
-def comparison_rates(report: Report) -> str:
-    comparison = report["comparison"]
-    if not comparison:
-        return section("comparison", "Against baseline", paragraph("No baseline comparison."))
-    title = f"Against baseline {comparison['baseline_name']}"
-    if not comparison["deltas"]:
-        return section("comparison", title, paragraph("No rates were compared."))
-    rows = [
-        (d["metric"], percent(d["baseline"]), percent(d["candidate"]), f"{d['delta']:+.1%}",
-         percent(d["allowed_drop"]), "yes" if d["regressed"] else "no")
-        for d in comparison["deltas"]
-    ]  # fmt: skip
-    head = ("metric", "baseline", "candidate", "difference", "allowed drop", "regressed")
-    return section("comparison", title, table(head, rows))
 
 
 def cases(report: Report) -> str:

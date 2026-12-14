@@ -10,8 +10,9 @@ from sentinelqa.reporting.explanation import build_explanation
 SCHEMA_VERSION = 1
 METHOD_NOTE = (
     "Verdicts are threshold-based and confirmed with exact McNemar tests on paired cases. "
-    "Confidence intervals for the pass rate and evaluators are in the JSON report, "
-    "under explanation."
+    "Where they were computed, confidence intervals for the pass rate and evaluators are shown "
+    "in the HTML report and recorded in the JSON report, under explanation. "
+    "Categories have no intervals."
 )
 
 
