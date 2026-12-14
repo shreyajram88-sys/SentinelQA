@@ -56,6 +56,13 @@ def _case(result: CaseResult) -> dict[str, Any]:
         "error": generation.error.message if generation.error else None,
         "output_sha256": result.output_sha256,
         "latency_ms": generation.latency_ms,
+        "cached": generation.cached,
+        # A failed call, a cache hit or a zero says nothing about how fast the model was.
+        "measured_latency_ms": (
+            generation.latency_ms
+            if generation.error is None and not generation.cached and generation.latency_ms > 0
+            else None
+        ),
         "tokens": generation.usage.total_tokens if generation.usage else None,
         "scores": [
             {
