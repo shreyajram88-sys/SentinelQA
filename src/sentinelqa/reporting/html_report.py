@@ -23,7 +23,7 @@ th{background:#e4eaf1;color:#102a43;font-weight:600}
 tr:nth-child(even) td{background:#f7f9fb}
 #summary td,#run td{overflow-wrap:anywhere}
 #summary td:first-child,#run td:first-child,#overall td:first-child,#gates td:first-child,
-#metrics td:first-child{color:#52606d;white-space:nowrap}
+#totals td:first-child,#metrics td:first-child{color:#52606d;white-space:nowrap}
 #gates table{font-size:.8rem}#gates th,#gates td{padding:.35rem .4rem}
 #gates td:last-child{min-width:12rem}
 #evaluators td:first-child,#categories td:first-child{overflow-wrap:anywhere;min-width:10rem}
@@ -50,6 +50,7 @@ _SECTIONS = (
     results.evaluators,
     results.categories,
     results.gates,
+    results.run_totals,
     sections.run_metrics,
     sections.cases,
 )
