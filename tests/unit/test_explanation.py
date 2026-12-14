@@ -441,8 +441,8 @@ def drift_of_nothing() -> dict[str, Any]:
 
 def test_the_new_blocks_only_add_to_the_section() -> None:
     assert list(build_explanation(None)) == list(build_explanation(two_evaluators()))
-    assert list(build_explanation(None))[-5:] == [
-        "metrics", "categories", "drift", "exclusions", "errors"
+    assert list(build_explanation(None))[-6:] == [
+        "metrics", "categories", "drift", "exclusions", "errors", "measurements"
     ]  # fmt: skip
 
 
@@ -746,7 +746,7 @@ def test_supplying_results_changes_only_the_errors_block() -> None:
     without = build_explanation(found)
     with_them = build_explanation(found, results=[recorded("a")], baseline_results=[])
     assert list(with_them) == list(without)
-    assert list(with_them)[-1] == "errors"
+    assert list(with_them)[-2] == "errors"
     assert {k: v for k, v in with_them.items() if k != "errors"} == {
         k: v for k, v in without.items() if k != "errors"
     }

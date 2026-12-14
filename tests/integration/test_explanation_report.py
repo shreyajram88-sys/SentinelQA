@@ -9,7 +9,7 @@ from test_classification import PROMPT, dataset, judge, provider
 
 from sentinelqa.core.config import Settings
 from sentinelqa.domain.evaluation import EvaluationSuite, EvaluatorSpec, RegressionPolicy
-from sentinelqa.domain.generation import GenerationRequest
+from sentinelqa.domain.generation import GenerationRequest, GenerationResult
 from sentinelqa.providers.mock_provider import MockProvider
 from sentinelqa.providers.resilient import ResilientProvider
 from sentinelqa.workflows import open_services, write_reports
@@ -245,3 +245,58 @@ def test_a_run_that_failed_part_way_lists_only_its_recorded_results(
     block = json.loads(path.read_text("utf-8"))["explanation"]["errors"]["candidate"]
     assert (block["status"], block["run_status"]) == ("evaluated", "failed")
     assert (block["recorded_cases"], block["errored_cases"]) == (3, 1)
+
+
+class Timed(MockProvider):
+    """The mock, reporting a fixed latency so that there is something to measure."""
+
+    def generate(self, request: GenerationRequest) -> GenerationResult:
+        return super().generate(request).model_copy(update={"latency_ms": 7.0})
+
+
+def test_measured_latency_and_cache_hits_in_written_reports(services: Any, tmp_path: Path) -> None:
+    timed = ResilientProvider(Timed(response="ok"), cache_size=100)
+    gates = RegressionPolicy(max_relative_increase={"latency_ms": 0.1, "total_tokens": 0.1})
+    found = judge(services, timed, timed, gates)  # the second run is answered from the cache
+    text, report = written(services, found, tmp_path)
+    measurements = report["explanation"]["measurements"]
+    totals = measurements["run_totals"]
+    assert totals["baseline"]["latency"] == {
+        "mean_ms": 7.0,
+        "basis": "uncached_successful_calls",
+        "reason": None,
+    }
+    assert totals["candidate"]["latency"] == {
+        "mean_ms": None,
+        "basis": "unavailable",
+        "reason": "not_stored",
+    }
+    assert totals["latency_comparable"] is False
+    assert totals["candidate"]["tokens"]["total"] == totals["baseline"]["tokens"]["total"] > 0
+    assert [(g["metric"], g["status"]) for g in measurements["gates"]] == [
+        ("latency_ms", "no_measurement"),
+        ("total_tokens", "no_measurement"),  # fewer pairs than the engine requires
+    ]
+    assert found.analysis
+    assert [g["outcome"] for g in measurements["gates"]] == [
+        m.outcome for m in found.analysis.measurements
+    ]
+    assert {(c["cached"], c["latency_ms"], c["measured_latency_ms"]) for c in report["cases"]} == {
+        (True, 0.0, None)
+    }
+    again, _ = written(services, found, tmp_path / "again")
+    assert again == text
+    path, _ = write_reports(services, found.baseline_run_id, tmp_path / "old")
+    cases = json.loads(path.read_text("utf-8"))["cases"]
+    assert {(c["cached"], c["latency_ms"], c["measured_latency_ms"]) for c in cases} == {
+        (False, 7.0, 7.0)
+    }
+
+
+def test_two_uncached_runs_have_comparable_latency(services: Any, tmp_path: Path) -> None:
+    found = judge(services, ResilientProvider(Timed(response="ok")), ResilientProvider(Timed()))
+    _, report = written(services, found, tmp_path)
+    measurements = report["explanation"]["measurements"]
+    assert measurements["status"] == "not_configured"
+    assert measurements["run_totals"]["latency_comparable"] is True
+    assert report["schema_version"] == 1

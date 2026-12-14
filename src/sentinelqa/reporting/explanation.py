@@ -22,6 +22,7 @@ from sentinelqa.engine.regression_detector import (
     category_thresholds,
     unevaluated_limit,
 )
+from sentinelqa.reporting.measurements import build_measurements
 
 INTERVAL_METHOD = "newcombe"
 _WARNING = "warning: "
@@ -54,7 +55,8 @@ def build_explanation(
     """The `explanation` section of a report. A run that was not compared has no verdict.
 
     The run records show the status of each run and tell an unchanged dataset from one with no
-    drift summary. The case results are only used to count execution errors.
+    drift summary. The case results are used to count execution errors and to say what the
+    stored run totals cover.
     """
     if comparison is None:
         return {
@@ -74,6 +76,13 @@ def build_explanation(
                 "baseline": _not_counted("not_evaluated", "not_compared", baseline),
                 "candidate": _errors(results, run),
             },
+            "measurements": build_measurements(
+                None,
+                run=run,
+                baseline=baseline,
+                results=results,
+                baseline_results=baseline_results,
+            ),
         }
     analysis = comparison.analysis
     return {
@@ -99,6 +108,13 @@ def build_explanation(
             "baseline": _errors(baseline_results, baseline),
             "candidate": _errors(results, run),
         },
+        "measurements": build_measurements(
+            comparison,
+            run=run,
+            baseline=baseline,
+            results=results,
+            baseline_results=baseline_results,
+        ),
     }
 
 
