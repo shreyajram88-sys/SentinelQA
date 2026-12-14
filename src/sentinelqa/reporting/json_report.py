@@ -20,6 +20,7 @@ def build_report(
     results: list[CaseResult],
     comparison: Comparison | None = None,
     baseline: RunRecord | None = None,
+    baseline_results: list[CaseResult] | None = None,
 ) -> dict[str, Any]:
     """Case inputs and expected values are left out: they may be sensitive.
 
@@ -35,7 +36,13 @@ def build_report(
             comparison.model_dump(mode="json", exclude={"analysis"}) if comparison else None
         ),
         "baseline": baseline.model_dump(mode="json") if baseline else None,
-        "explanation": build_explanation(comparison),
+        "explanation": build_explanation(
+            comparison,
+            run=run,
+            baseline=baseline,
+            results=results,
+            baseline_results=baseline_results,
+        ),
     }
 
 
