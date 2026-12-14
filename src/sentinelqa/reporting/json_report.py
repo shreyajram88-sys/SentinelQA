@@ -5,11 +5,13 @@ from typing import Any
 
 from sentinelqa.domain.evaluation import Comparison
 from sentinelqa.domain.runs import CaseResult, RunRecord
+from sentinelqa.reporting.explanation import build_explanation
 
 SCHEMA_VERSION = 1
 METHOD_NOTE = (
     "Verdicts are threshold-based and confirmed with exact McNemar tests on paired cases. "
-    "Confidence intervals are not shown in this report."
+    "Confidence intervals for the pass rate and evaluators are in the JSON report, "
+    "under explanation."
 )
 
 
@@ -28,11 +30,12 @@ def build_report(
         "method_note": METHOD_NOTE,
         "run": run.model_dump(mode="json"),
         "cases": [_case(result) for result in results],
-        # `analysis` is left out so the report format does not change yet.
+        # The comparison keeps its original shape; `analysis` is presented in `explanation`.
         "comparison": (
             comparison.model_dump(mode="json", exclude={"analysis"}) if comparison else None
         ),
         "baseline": baseline.model_dump(mode="json") if baseline else None,
+        "explanation": build_explanation(comparison),
     }
 
 
@@ -63,4 +66,5 @@ def _case(result: CaseResult) -> dict[str, Any]:
 
 
 def render_json(report: dict[str, Any]) -> str:
-    return json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+    # NaN and Infinity are not JSON; refuse to write them.
+    return json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
