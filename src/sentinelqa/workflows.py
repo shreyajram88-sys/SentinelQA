@@ -61,8 +61,13 @@ def write_reports(
     services: Services, run_id: str, directory: Path, comparison: Comparison | None = None
 ) -> tuple[Path, Path]:
     baseline = services.runs.get(comparison.baseline_run_id) if comparison else None
+    baseline_results = services.runs.results(comparison.baseline_run_id) if comparison else None
     report = build_report(
-        services.runs.get(run_id), services.runs.results(run_id), comparison, baseline
+        services.runs.get(run_id),
+        services.runs.results(run_id),
+        comparison,
+        baseline,
+        baseline_results,
     )
     json_path, html_path = directory / f"{run_id}.json", directory / f"{run_id}.html"
     try:
