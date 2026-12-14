@@ -258,6 +258,122 @@ def _no_categories(explanation: dict[str, Any]) -> str:
     return "No category results are recorded."
 
 
+_GATE_METRICS = {"latency_ms": "latency", "total_tokens": "total tokens", "cost_usd": "cost (USD)"}
+
+
+def gates(report: Report) -> str:
+    """The stored results of the latency, token and cost gates. Nothing is recalculated."""
+    title = "Measurement gates"
+    block = report["explanation"].get("measurements") or {}
+    status, found = block.get("status"), block.get("gates")
+    body = [paragraph(_gate_status(status, block.get("reason"), found))]
+    if status != "not_configured" and not (status == "unknown" and found is None):
+        if found is None:
+            body.append(paragraph("No gate list is recorded."))
+        elif not found:
+            body.append(paragraph("No gates are listed."))
+    if found:
+        body += [paragraph(note) for note in _gate_notes(len(found))]
+        head = (
+            "metric", "status", "outcome", "increase", "allowed increase",
+            "confidence interval", "usable pairs", "required pairs", "unusable cases",
+            "statistic", "resamples", "seed", "detail",
+        )  # fmt: skip
+        ordered = sorted(found, key=lambda gate: str(gate.get("metric")))
+        body.append(table(head, [_gate_row(gate) for gate in ordered]))
+    return section("gates", title, *body)
+
+
+def _gate_status(status: str | None, reason: str | None, found: list[Any] | None) -> str:
+    """Why there are or are not results. A status this page does not know is named as it is."""
+    if status is None:
+        return "Measurement results were not recorded."
+    if status == "not_configured":
+        return "No measurement gates were configured."
+    if status == "not_evaluated":
+        if reason == "not_compared":
+            return "Gates were not evaluated: this run was not compared with a baseline."
+        if reason == "comparison_stopped":
+            return "Gates were not evaluated: the comparison stopped before they ran. See Why."
+        named = f" (reason: {words(reason)})" if reason else ""
+        return f"Gates were not evaluated{named}."
+    if status == "unknown":
+        if found is None:
+            return "Whether gates were configured is unknown."
+        return "Gate results were not recorded."
+    if status == "no_applicable_results":
+        return "The gates ran, but none produced a number."
+    if status == "evaluated":
+        return "Gates were evaluated."
+    return f"Gate status: {words(status)}."
+
+
+def _gate_notes(configured: int) -> tuple[str, str, str]:
+    return (
+        "Gates use bootstrap intervals on cases measured in both runs. Lower is better.",
+        "A gate reports a regression only if the increase exceeds its limit and the whole "
+        "interval lies above zero. A gate can pass although its interval reaches beyond the "
+        "limit; its detail says so. An inconclusive gate withholds a pass; it is not a "
+        "confirmed regression.",
+        f"Confidence is adjusted for the number of configured gates ({configured} here), and "
+        "each computed interval is shown with its own: for example, at a 95% overall target, three "
+        "gates use 98.33% each.",
+    )
+
+
+def _gate_row(gate: dict[str, Any]) -> tuple[str, ...]:
+    status = gate.get("status")
+    # Why a value is absent depends on what happened to the gate.
+    unmeasured = {
+        "no_measurement": "not measured", "not_evaluated": "not measured", "unknown": "unknown",
+    }.get(str(status), "not recorded")  # fmt: skip
+    outcome = gate.get("outcome")
+    if outcome is None:
+        absent = {"not_evaluated": "not evaluated", "unknown": "unknown"}
+        outcome = absent.get(str(status), "not recorded")
+    metric = str(gate.get("metric"))
+    limit, increase = gate.get("limit"), gate.get("increase")
+    if limit is None:
+        allowed = "not recorded"
+    else:
+        allowed = f"{'+' if limit >= 0 else ''}{_exact_share(limit)}"
+    statistic = gate.get("statistic")
+    return (
+        _GATE_METRICS.get(metric, metric),
+        words(status) if status else "unknown",
+        words(outcome),
+        unmeasured if increase is None else signed(increase),
+        allowed,
+        _gate_interval(gate.get("interval"), unmeasured),
+        _recorded(gate.get("pairs")),
+        _recorded(gate.get("required_pairs")),
+        _recorded(gate.get("unusable_cases")),
+        words(statistic) if statistic else "not recorded",
+        _recorded(gate.get("resamples")),
+        _recorded(gate.get("seed")),
+        _recorded(gate.get("detail")),
+    )
+
+
+def _gate_interval(interval: dict[str, Any] | None, unmeasured: str) -> str:
+    if interval is None:
+        return unmeasured
+    low, high = interval.get("low"), interval.get("high")
+    if low is None or high is None:
+        return "not recorded"
+    notes = []
+    if interval.get("confidence") is not None:
+        notes.append(f"{interval['confidence'] * 100:.4g}%")
+    if interval.get("method"):
+        notes.append(words(interval["method"]))
+    suffix = f" ({', '.join(notes)})" if notes else ""
+    return f"{signed(low)} to {signed(high)}{suffix}"
+
+
+def _recorded(value: object) -> str:
+    return "not recorded" if value is None else str(value)
+
+
 def _no_rates(explanation: dict[str, Any]) -> str:
     if not explanation["compared"]:
         return "No rates were compared: this run was not compared with a baseline."
