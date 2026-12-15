@@ -13,7 +13,7 @@ language model: see [What the gates prove](#what-the-gates-prove-and-do-not-prov
 
 | Workflow | File | Runs on | What it does |
 |---|---|---|---|
-| `tests` | `.github/workflows/tests.yml` | Every push and every pull request | Installs `requirements-dev.txt`, then runs ruff, the format check, mypy, `db upgrade`, `alembic check` and pytest with coverage |
+| `tests` | `.github/workflows/tests.yml` | Every push and every pull request | Installs `requirements-dev.txt` with `constraints.txt` and the package, then runs `pip check`, ruff, the format check, mypy, `db upgrade`, `alembic check` and pytest with coverage |
 | `evaluation-foundation` | `.github/workflows/evaluation.yml` | A pull request that changes one of the paths below, and a manual start (`workflow_dispatch`) | Runs the `self-test` job and the `gate` jobs |
 
 The evaluation workflow starts on a pull request only when it changes at least one of these paths:
@@ -26,6 +26,7 @@ prompts/**
 suites/**
 datasets/golden/**
 requirements*.txt
+constraints.txt
 pyproject.toml
 alembic.ini
 .github/workflows/**
@@ -50,10 +51,11 @@ A manual start runs `self-test` only: the `gate` job has the condition
   gate, and the other way round.
 - The matrix has `fail-fast: false`, so the two targets run and report independently. The
   `gate_proof` target can fail while `customer_classifier` passes.
-- Each job runs on `ubuntu-latest` with Python 3.13, installs `requirements.txt` and then the
-  package with `--no-deps -e .`. The evaluation workflow uses `requirements.txt` and not the
-  development file. The installs are **not pinned**: there is no constraints file or lock file, so
-  dependency versions can move between runs.
+- Each job runs on `ubuntu-latest` with Python 3.13, installs `requirements.txt` with
+  `constraints.txt`, then the package with `--no-deps -e .`, and runs `pip check`. The evaluation
+  workflow uses `requirements.txt` and not the development file. `constraints.txt` pins every
+  package that these installs bring in on Linux with Python 3.13. It is not a lock file with
+  hashes, so a package can still change if its pin is edited or a build is replaced upstream.
 - The workflow token has `contents: read` and nothing else. The workflow sets `PROVIDER: mock` and
   `STORE_RESPONSE_CONTENT: "false"` for every job.
 - There is no job timeout and no concurrency group.
@@ -303,7 +305,7 @@ What it does **not** do (limits to keep in mind):
   loosen its own gate. The gate therefore detects a change in the prompt only.
 - **Trusted-input changes are flagged, not blocked.** A change under `suites/`, `datasets/golden/`,
   `scripts/` or `.github/workflows/` adds a warning to the summary. Changes under `src/`, `tests/`,
-  `requirements*.txt`, `pyproject.toml` or the prompts are not flagged, although `src/` and the
+  `requirements*.txt`, `constraints.txt`, `pyproject.toml` or the prompts are not flagged, although `src/` and the
   dependencies also affect both sides. Nothing is blocked.
 - **Read-only permissions do not make a pull request's code safe.** They only limit what the token
   can do. The code of a pull request still runs on the runner.

@@ -49,6 +49,7 @@ def test_path_filters_cover_every_input() -> None:
         "suites/**",
         "datasets/golden/**",
         "requirements*.txt",
+        "constraints.txt",
         "pyproject.toml",
         "alembic.ini",
         ".github/workflows/**",

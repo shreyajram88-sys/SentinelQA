@@ -10,14 +10,16 @@ Install Python 3.13 from python.org or another trusted source, and ensure the `p
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt -c constraints.txt
 python -m pip install --no-deps -e .
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 The last line copies the example settings to `.env` only if you do not already have one, so an existing `.env` is never overwritten.
 
-If PowerShell execution policy blocks activation, do not change system policy; invoke `.venv\Scripts\python.exe` directly instead. On Windows machines with Smart App Control enabled, some unsigned compiled extensions (seen with SQLAlchemy and scikit-learn) may be blocked from loading with `An Application Control policy has blocked this file`. SQLAlchemy and scikit-learn are pinned to releases verified to load.
+`constraints.txt` pins the versions that CI uses (Linux, Python 3.13). It is not a cross-platform lock file: pip applies it on Windows as well, and ignores pins for packages that it does not install there. Only Python 3.13 is supported.
+
+If PowerShell execution policy blocks activation, do not change system policy; invoke `.venv\Scripts\python.exe` directly instead. On Windows machines with Smart App Control enabled, some unsigned compiled extensions (seen with SQLAlchemy) may be blocked from loading with `An Application Control policy has blocked this file`. SQLAlchemy is pinned to a release verified to load.
 
 ## Try it (no API key)
 
@@ -113,7 +115,6 @@ The CLI calls shared services, which combine immutable domain models, determinis
 
 **Optional or reserved for future development (no current feature depends on them)**
 
-- scikit-learn is listed in `requirements.txt` and installed, but no source file imports it. The only reference is an import check (`sklearn.cluster`) in the `tests` workflow.
 - Streamlit and Plotly are for the planned dashboard, which does not exist. They are in `requirements-optional.txt`.
 - sentence-transformers and DeepEval are for the planned semantic checks and optional judge, which do not exist. They are in `requirements-optional.txt`.
 
