@@ -12,6 +12,7 @@ Unknown fields, repeated keys or ids and NaN are rejected. Blank lines are ignor
 Placeholders are not allowed in `system`. Parameters: `temperature`, `max_tokens`.
 
 **Suite**: `{"name", "evaluators": [{"id", "type", "config"}], "policy"?, "mock_behaviour"?}`.
+Every field, evaluator option and example is in the [suite guide](suites.md).
 
 Identity is a SHA-256 of content. Version labels and descriptions are not part of it.
 
@@ -73,7 +74,8 @@ not 1, and `"0.05"` is rejected.
 | field | default | meaning |
 |---|---|---|
 | `significance_level` | 0.05 | 0.001 to 0.1; used by every quality test, with intervals at 1 minus it |
-| `max_pass_rate_drop`, `max_metric_drop`, `metric_max_drop` | 0.05 | practical tolerances |
+| `max_pass_rate_drop`, `max_metric_drop` | 0.05 | practical tolerances |
+| `metric_max_drop` | `{}` | map of evaluator id to tolerance: overrides `max_metric_drop` for the evaluators named in it |
 | `category_max_drop` | unset | see Categories |
 | `max_unevaluated_passing_rate` | unset | see Errors and missing cases |
 | `max_newly_failing_rate` | unset | see Offsetting changes |
