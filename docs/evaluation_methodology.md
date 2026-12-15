@@ -200,11 +200,20 @@ gates are inconclusive with it. Duplicate inputs are served from the cache and b
 and cost gates; set `CACHE_SIZE=0` when measuring them. Latency depends on the machine and
 network of each run.
 
-**Dataset drift.** When datasets differ, added, removed and changed case ids and category
-counts are recorded. Reports do not show this detail yet.
-
 A PASS is not proof of equivalence: when the pass-rate interval still allows a drop beyond the
 tolerance, the verdict carries an `insufficient evidence` warning.
+
+## Dataset drift
+
+Two runs on different dataset content cannot be compared: the comparison is INCONCLUSIVE with
+classification `invalid_comparison` (see Verdicts). When both datasets are available, the
+comparison also records how they differ: the added, removed and changed case ids, and the number
+of cases per category in each dataset. Only ids and counts are kept, never case content.
+
+The HTML report has a "Dataset drift" section and the JSON report has the same data under
+`explanation`. Its status is `changed`, `unchanged`, `unknown` (the datasets could not be
+compared) or `not compared` (a run without a baseline). The HTML report lists at most 200
+entries per list; the JSON report keeps them all.
 
 ## Compatibility and rollback
 

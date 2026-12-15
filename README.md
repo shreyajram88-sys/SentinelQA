@@ -114,10 +114,10 @@ SentinelQA runs deterministic evaluations, stores them, compares a run with a ba
 
 ## Known limitations
 
-- Confidence intervals are not shown in reports yet; small datasets give weak statistical evidence.
+- Reports show confidence intervals for the overall pass rate and for each evaluator, not for categories. Small datasets give weak statistical evidence.
 - No LLM judge, hallucination, semantic or security checks, and no PII redaction.
 - No dashboard, and the API offers only a health check.
 - The demo uses a scripted mock, not a language model.
 - The Groq adapter is tested only against a fake client.
-- The Docker image and GitHub Actions workflows have not been run.
+- The Docker image has never been built, so it is untested. The `tests` workflow runs on pushes and pull requests, and the `evaluation-foundation` workflow runs on pull requests only, not after a merge. Its regression gate covers two prompts with the mock provider and was shown to pass and to fail on pull requests; see [methodology](docs/evaluation_methodology.md#exit-codes-and-ci).
 - The demo runs from a source checkout only. The Docker image is the API server and deliberately leaves out datasets, prompts and suites.
