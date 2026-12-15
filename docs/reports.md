@@ -87,8 +87,9 @@ A report contains one of four verdicts, or none:
 | `inconclusive` | The comparison could not decide, or something withholds a pass |
 
 A report of a run without a baseline has no verdict. The enum in the source also contains
-`infra_failure` and `dataset_changed`, but the normal workflow never produces them, so you will not
-see them in a report.
+`infra_failure` and `dataset_changed` as verdict values, but the normal workflow never produces
+them as verdicts, so you will not see them in a report's `verdict`. (`dataset_changed` is also a
+cause code, listed below, and that one is produced.)
 
 **`regression` is the engine's decision.** It is not a synonym for "a number got lower". A lower
 observed rate is shown as an *observed decline* (`observed_decline`) and counts as a regression only

@@ -287,8 +287,9 @@ Assumptions and limits:
 
 A failure while Python is still importing the package can exit 1 before the CLI takes control.
 
-`.github/workflows/evaluation.yml` runs on pull requests that touch code, tests, prompts, suites,
-golden data, requirements or workflows. The demo is a self-test in its own job. A second job
+`.github/workflows/evaluation.yml` runs on pull requests that touch `scripts/`, `src/`, `tests/`,
+`prompts/`, `suites/`, `datasets/golden/`, `requirements*.txt`, `pyproject.toml`, `alembic.ini` or
+`.github/workflows/`, and it can be started by hand. The demo is a self-test in its own job. A second job
 runs `scripts/prompt_gate.sh` once per gated prompt: the base branch's file becomes the baseline
 and the pull request's file is compared with it, with the mock provider. The gated prompts are
 the customer classifier and `prompts/gate_proof`, a stand-in used to show the gate failing.
