@@ -276,10 +276,20 @@ Assumptions and limits:
 
 A failure while Python is still importing the package can exit 1 before the CLI takes control.
 
-`.github/workflows/evaluation.yml` runs the demo as a self-test, then, on pull requests,
-`scripts/prompt_gate.sh`: the base branch's prompt becomes the baseline and the pull request's
-prompt is compared with it. It covers only the customer-classifier prompt, uses the mock, and
-takes the dataset and suite from the pull request.
+`.github/workflows/evaluation.yml` runs on pull requests that touch code, tests, prompts, suites,
+golden data, requirements or workflows. The demo is a self-test in its own job. A second job
+runs `scripts/prompt_gate.sh` once per gated prompt: the base branch's file becomes the baseline
+and the pull request's file is compared with it, with the mock provider. The gated prompts are
+the customer classifier and `prompts/gate_proof`, a stand-in used to show the gate failing.
+
+`scripts/gate_summary.py` writes the job summary. It reports a verdict only when the exit code
+and the candidate report agree; anything else is shown as an error, or as not evaluated. JSON and
+HTML reports for both runs are uploaded as artifacts for 14 days, also when the gate fails. They
+hold case ids, categories and response hashes, not inputs, prompts or responses.
+
+Limits: both runs use the pull request's code, dataset and suite, so the gate detects a change
+in the prompt only. A change to `suites/`, `datasets/golden/`, `scripts/` or the workflows is
+flagged in the summary, not blocked, and a pull request can change the flagging itself.
 
 ## Operational limits
 

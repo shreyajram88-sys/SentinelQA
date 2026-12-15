@@ -3,44 +3,87 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - "scripts/**"
+      - "src/**"
+      - "tests/**"
       - "prompts/**"
-      - "datasets/golden/**"
       - "suites/**"
-      - "src/sentinelqa/**"
+      - "datasets/golden/**"
+      - "requirements*.txt"
+      - "pyproject.toml"
+      - "alembic.ini"
+      - ".github/workflows/**"
 permissions:
   contents: read
+env:
+  PROVIDER: mock
+  STORE_RESPONSE_CONTENT: "false"
 jobs:
-  mock-evaluation:
+  # The engine must still detect the known-bad prompt. Its own job, so that it cannot keep the
+  # gate from reporting on a changed prompt. Unit tests run in tests.yml.
+  self-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # the gate reads the base revision
+          persist-credentials: false # nothing here talks to GitHub after the checkout
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install -r requirements.txt
       - run: python -m pip install --no-deps -e .
-      - run: pytest
-      # Self-test: the engine must still detect the known-bad prompt.
       - run: python -m sentinelqa demo
-      # Quality gate: exit 1 (regression), 2 (inconclusive) or 3 (error) fails the job.
-      - name: Compare the prompt with the base branch
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: bash scripts/prompt_gate.sh "$BASE_SHA"
-  live-groq-placeholder:
-    if: ${{ github.event_name == 'workflow_dispatch' && vars.ENABLE_LIVE_GROQ_EVALUATION == 'true' }}
+  # Each prompt against the same file at the base revision. The job fails on a regression
+  # (gate exit 1), an inconclusive result (2) or an error (3).
+  gate:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: customer_classifier
+            prompt: prompts/customer_classifier/baseline.json
+          # Exists so that the gate can be proven to fail without touching a real prompt.
+          - target: gate_proof
+            prompt: prompts/gate_proof/prompt.json
     env:
-      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-      GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
     steps:
-      - name: Check explicit live configuration without displaying credentials
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the gate reads the base revision from this clone, offline
+          persist-credentials: false # so the pull request's scripts cannot read the token
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install --no-deps -e .
+      - name: Compare the prompt with the base branch
+        id: gate
         run: |
-          if [ -z "${GROQ_API_KEY:-}" ] || [ -z "${GROQ_MODEL:-}" ]; then
-            echo "Live Groq evaluation was not configured; skipping."
-          else
-            echo "Live Groq evaluation is not wired into CI. No request was sent."
-          fi
+          code=0
+          bash scripts/prompt_gate.sh "$BASE_SHA" "${{ matrix.prompt }}" \
+            "reports/gate/${{ matrix.target }}" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit $code
+      - name: Summarise the outcome
+        if: ${{ !cancelled() }}
+        run: >
+          python scripts/gate_summary.py
+          --target "${{ matrix.target }}"
+          --report-dir "reports/gate/${{ matrix.target }}"
+          --exit-code "${{ steps.gate.outputs.code }}"
+          --base "$BASE_SHA"
+      - name: Keep the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: gate-reports-${{ matrix.target }}
+          # Reports only: never the database, which holds prompt and dataset text.
+          path: |
+            reports/gate/${{ matrix.target }}/**/*.json
+            reports/gate/${{ matrix.target }}/**/*.html
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true # a re-run of this job replaces its own earlier artifact
