@@ -35,6 +35,7 @@ It evaluates a support-message classifier, saves a baseline, re-runs the same pr
 - [Command-line reference](docs/cli.md): every command and option, exit codes and where files go.
 - [Suite guide](docs/suites.md): evaluators, the policy and the mock behaviour.
 - [Report guide](docs/reports.md): the JSON and HTML reports and how to read them.
+- [CI gate guide](docs/ci_gates.md): what the pull request workflows check, how to read their results and how to run the gate locally.
 - [Methodology](docs/evaluation_methodology.md): file formats, how verdicts are decided, statistics and privacy.
 - [Architecture](docs/architecture.md): layers, packages and data flow.
 - [Requirements](docs/requirements.md): the target scope and the status of each item.
@@ -177,5 +178,5 @@ SentinelQA runs deterministic evaluations, stores them, compares a run with a ba
 - No dashboard, and the API offers only a health check.
 - The demo uses a scripted mock, not a language model.
 - The Groq adapter is tested only against a fake client.
-- The Docker image has never been built, so it is untested. The `tests` workflow runs on pushes and pull requests, and the `evaluation-foundation` workflow runs on pull requests only, not after a merge. Its regression gate covers two prompts with the mock provider and was shown to pass and to fail on pull requests; see [methodology](docs/evaluation_methodology.md#exit-codes-and-ci).
+- The Docker image has never been built, so it is untested. The `tests` workflow runs on pushes and pull requests, and the `evaluation-foundation` workflow runs on pull requests only, not after a merge. Its regression gate covers two prompts with the mock provider, so it says nothing about a real model. It was shown to pass and to fail on pull requests; see the [CI gate guide](docs/ci_gates.md).
 - The demo runs from a source checkout only. The Docker image is the API server and deliberately leaves out datasets, prompts and suites.

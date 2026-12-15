@@ -8,3 +8,6 @@ so that a pull request can show the gate passing or failing without touching a r
   pull request without merging it.
 
 Tests and the demo must not read `prompt.json`; otherwise they would fail before the gate does.
+
+How the gate works, how to read its result and how the proof pull requests were used are in the
+[CI gate guide](../../docs/ci_gates.md).
