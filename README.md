@@ -2,9 +2,24 @@
 
 SentinelQA is a modular quality and regression testing platform for LLM powered applications. It compares prompt or application versions against versioned golden datasets and is designed to surface quality, safety, semantic, and operational regressions before release.
 
+## Windows setup
+
+Install Python 3.13 from python.org or another trusted source, and ensure the `py` launcher or `python` is on PATH. Docker is optional. From PowerShell:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements-dev.txt
+python -m pip install --no-deps -e .
+Copy-Item .env.example .env
+```
+
+If PowerShell execution policy blocks activation, do not change system policy; invoke `.venv\Scripts\python.exe` directly instead. On Windows machines with Smart App Control enabled, some unsigned compiled extensions (seen with SQLAlchemy and scikit-learn) may be blocked from loading with `An Application Control policy has blocked this file`. SQLAlchemy and scikit-learn are pinned to releases verified to load.
+
 ## Try it (no API key)
 
-After the setup below, from the project root:
+After the setup above, from the project root:
 
 ```powershell
 .venv\Scripts\python.exe -m sentinelqa demo
@@ -54,26 +69,26 @@ The CLI calls shared services, which combine immutable domain models, determinis
 
 ## Technology stack
 
-Python 3.13, Pydantic Settings, FastAPI/Uvicorn, Groq (optional at runtime), SQLAlchemy/Alembic, SciPy, scikit-learn, pytest, Ruff, and Streamlit/Plotly. Local deterministic and mock-provider workflows do not require a Groq key. Dashboard libraries and heavyweight semantic/DeepEval integrations are intentionally kept in `requirements-optional.txt`; install only the integrations you plan to use.
+**Used by the current code**
+
+- Python 3.13, Pydantic and Pydantic Settings (domain models, strict loading, configuration).
+- SQLAlchemy and Alembic (storage and migrations), with SQLite by default.
+- SciPy (the exact McNemar test and the bootstrap), and Tenacity (provider retries).
+- FastAPI and Uvicorn, for the `/health` endpoint only.
+- The Groq SDK, for the optional Groq provider. No test or workflow calls Groq.
+- Development: pytest and pytest-cov, httpx (tests), Ruff and mypy.
+
+**Optional or reserved for future development (no current feature depends on them)**
+
+- scikit-learn is listed in `requirements.txt` and installed, but no source file imports it. The only reference is an import check (`sklearn.cluster`) in the `tests` workflow.
+- Streamlit and Plotly are for the planned dashboard, which does not exist. They are in `requirements-optional.txt`.
+- sentence-transformers and DeepEval are for the planned semantic checks and optional judge, which do not exist. They are in `requirements-optional.txt`.
+
+The mock-provider workflows need no API key and no optional package.
 
 ## Repository structure
 
 The application is one package in `src/sentinelqa/`. `tests/`, `docs/`, `datasets/`, `prompts/`, `scripts/` and `.github/` hold verification, documentation, inputs and CI. Package-by-package status is in [architecture](docs/architecture.md).
-
-## Windows setup
-
-Install Python 3.13 from python.org or another trusted source, and ensure the `py` launcher or `python` is on PATH. Docker is optional. From PowerShell:
-
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
-python -m pip install --no-deps -e .
-Copy-Item .env.example .env
-```
-
-If PowerShell execution policy blocks activation, do not change system policy; invoke `.venv\Scripts\python.exe` directly instead. On Windows machines with Smart App Control enabled, some unsigned compiled extensions (seen with SQLAlchemy and scikit-learn) may be blocked from loading with `An Application Control policy has blocked this file`. SQLAlchemy and scikit-learn are pinned to releases verified to load.
 
 ## Configuration
 
@@ -100,13 +115,24 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 
 The liveness endpoint does not contact Groq or inspect downstream dependencies.
 
-## Groq provider
+## Groq provider and cost limits
 
-The mock provider is the default and needs no credentials. Set `PROVIDER=groq`, `GROQ_API_KEY` and `GROQ_MODEL` to use Groq. There is no paid-provider fallback. Retries, timeout, concurrency, rate, request, token and cost limits are configured in `.env`. Cost is reported only if you supply prices.
+The mock provider is the default. It needs no API key and makes no network calls. Groq is optional: set `PROVIDER=groq` (or pass `--provider groq`) together with `GROQ_API_KEY` and `GROQ_MODEL`. There is no fallback to another provider. The Groq adapter is tested only against a fake client; no test in this repository calls Groq.
+
+Retries, timeout, concurrency, rate limit and the budgets below are set in `.env`:
+
+- `MAX_EVALUATION_REQUESTS` and `EVALUATION_TOKEN_BUDGET` limit every run. The token limit uses an estimate until real usage is reported.
+- `MAX_COST_USD` works only when prices are configured (`GROQ_INPUT_COST_PER_MILLION` and `GROQ_OUTPUT_COST_PER_MILLION`). Without prices no cost is calculated and it has no effect. Even with prices it is checked against spend already recorded, before each call, so treat it as approximate and not as a guaranteed ceiling.
+- `COST_PROTECTION_ENABLED=false` turns off all three budgets.
+
+Cost is reported only if you supply prices.
 
 ## Security practices
 
-Secrets are environment supplied, never logged, and excluded from Git and Docker build context. Keep `.env` local, use secret stores in deployment, restrict logging of prompts and outputs, and enable planned PII redaction before storing sensitive evaluation data. Review third-party dependencies before production use.
+- **Secrets.** Keep `.env` local: it is excluded from Git and from the Docker build context. Use a secret store in deployment. The Groq key is held as a secret value in settings, and provider errors are sanitized so that they do not carry request content. That is not a guarantee that a key can never reach a log, so do not log settings or requests yourself.
+- **No PII protection.** PII detection and redaction are not implemented. The `PII_REDACTION_ENABLED` setting currently has no effect, and the placeholder modules under `src/sentinelqa/security/` provide no protection.
+- **Stored data.** Datasets and prompts are stored in the database in plaintext, and the database is not encrypted. What is stored and what appears in reports is set out in the [privacy section of the methodology](docs/evaluation_methodology.md#privacy). Keep sensitive data out of datasets and prompts.
+- Review third-party dependencies before production use.
 
 ## Development status
 
