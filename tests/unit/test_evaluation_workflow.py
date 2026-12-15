@@ -40,7 +40,7 @@ def test_nothing_that_reads_the_gated_prompt_runs_before_the_gate() -> None:
 
 
 def test_path_filters_cover_every_input() -> None:
-    trigger = WORKFLOW.get("on", WORKFLOW.get(True))  # YAML 1.1 reads `on` as true
+    trigger = WORKFLOW["on"] if "on" in WORKFLOW else WORKFLOW[True]  # YAML 1.1: `on` is true
     assert set(trigger["pull_request"]["paths"]) == {
         "scripts/**",
         "src/**",
