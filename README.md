@@ -12,8 +12,10 @@ python -m venv .venv
 python -m pip install --upgrade pip
 python -m pip install -r requirements-dev.txt
 python -m pip install --no-deps -e .
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
+
+The last line copies the example settings to `.env` only if you do not already have one, so an existing `.env` is never overwritten.
 
 If PowerShell execution policy blocks activation, do not change system policy; invoke `.venv\Scripts\python.exe` directly instead. On Windows machines with Smart App Control enabled, some unsigned compiled extensions (seen with SQLAlchemy and scikit-learn) may be blocked from loading with `An Application Control policy has blocked this file`. SQLAlchemy and scikit-learn are pinned to releases verified to load.
 
@@ -27,16 +29,43 @@ After the setup above, from the project root:
 
 It evaluates a support-message classifier, saves a baseline, re-runs the same prompt (PASS) and then a deliberately degraded one (REGRESSION). Reports go to `reports/demo/`, the database to `data/demo.db`. The model is a scripted mock that follows the category guide in the prompt, so it shows the workflow, not how a real model would behave.
 
-## Evaluate your own prompt
+## Documentation
+
+- [Quickstart](docs/quickstart.md): evaluate your own prompt step by step, with the mock provider and an isolated database.
+- [Command-line reference](docs/cli.md): every command and option, exit codes and where files go.
+- [Suite guide](docs/suites.md): evaluators, the policy and the mock behaviour.
+- [Report guide](docs/reports.md): the JSON and HTML reports and how to read them.
+- [Methodology](docs/evaluation_methodology.md): file formats, how verdicts are decided, statistics and privacy.
+- [Architecture](docs/architecture.md): layers, packages and data flow.
+- [Requirements](docs/requirements.md): the target scope and the status of each item.
+- [Roadmap](docs/development_roadmap.md): phases and what is done.
+
+## Run the bundled example evaluation
+
+This example uses the repository's own fixture files (`datasets/golden/customer_support.json`, `prompts/customer_classifier/` and `suites/customer_support.json`), not files of yours. From the project root:
 
 ```powershell
 $py = ".venv\Scripts\python.exe"
-& $py -m sentinelqa run --dataset datasets/golden/customer_support.json --prompt prompts/customer_classifier/baseline.json --suite suites/customer_support.json --set-baseline main
-& $py -m sentinelqa run --dataset datasets/golden/customer_support.json --prompt prompts/customer_classifier/degraded.json --suite suites/customer_support.json --baseline main
-& $py -m sentinelqa compare --run <run-id> --baseline main
+& $py -m sentinelqa run --provider mock --dataset datasets/golden/customer_support.json --prompt prompts/customer_classifier/baseline.json --suite suites/customer_support.json --set-baseline main
+& $py -m sentinelqa run --provider mock --dataset datasets/golden/customer_support.json --prompt prompts/customer_classifier/degraded.json --suite suites/customer_support.json --baseline main
+$runId = "paste the run id printed by the second command"
+& $py -m sentinelqa compare --run $runId --baseline main
 ```
 
-Exit codes: `0` pass or improvement (without `--baseline`: every case executed), `1` regression, `2` inconclusive or execution errors, `3` usage, input or unexpected error. File formats and privacy behaviour are in [methodology](docs/evaluation_methodology.md). Datasets and prompts are stored in the database in plaintext.
+`--provider mock` makes sure that no real model is used, whatever your settings say. The run id is on the first line of the second command's output (`run <id> [...]`).
+
+What to expect:
+
+- The first command exits `0` and prints `baseline saved: main`.
+- The second exits `1` with a REGRESSION: the degraded prompt is worse on purpose.
+- The third repeats that comparison from the stored run without calling a model, and also exits `1`.
+- Running the first command again stops with `baseline already exists: main` and exit code `3`. Use another name (`--set-baseline example2` in the first command and `--baseline example2` in the second), or add `--replace` to the first command, which lets a run that passes overwrite the existing baseline.
+
+Results go to the default database, `data\sentinelqa.db`, and the reports to `reports\`. Both are relative to the current directory and ignored by Git. Unlike the quickstart, this example does not isolate its database: it stores a baseline named `main` in your normal database. The meaning of every exit code is in the [command-line reference](docs/cli.md#exit-codes).
+
+## Evaluate your own files
+
+To evaluate your own prompt, dataset and suite, follow the [quickstart](docs/quickstart.md). It builds a small example from scratch, in its own folder and database, and shows each step. The [suite guide](docs/suites.md) describes the suite format, and the dataset and prompt formats are in the [methodology](docs/evaluation_methodology.md#inputs).
 
 ## Why LLM regression detection matters
 
