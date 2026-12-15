@@ -486,8 +486,9 @@ Read it from the top:
 
 ## See also
 
-- [Command-line reference](cli.md): where reports are written and what exit codes mean. For how a
-  pull request gate uses them, see
+- [Command-line reference](cli.md): where reports are written and what exit codes mean.
+- [CI gate guide](ci_gates.md): how a pull request gate reads these reports, its eight results and
+  the job summary, annotations and artifacts it produces. The codes are in
   [Exit codes and CI](evaluation_methodology.md#exit-codes-and-ci).
 - [Suite guide](suites.md): evaluators and the policy that decides a verdict.
 - [Methodology](evaluation_methodology.md): [verdicts](evaluation_methodology.md#verdicts),

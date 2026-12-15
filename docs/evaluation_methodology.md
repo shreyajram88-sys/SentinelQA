@@ -238,8 +238,12 @@ entries per list; the JSON report keeps them all.
   `paired_threshold`, `regressed` means a confirmed regression, comparison rates cover paired
   cases, `inconclusive_causes` has new values and `reasons` includes warnings. The unchanged
   version number is not a promise of the same meaning.
-- `scripts/prompt_gate.sh` relies on exit codes only. Other consumers of reports, stored
-  comparisons or command output have not been checked.
+- `scripts/prompt_gate.sh` relies on exit codes only. `scripts/gate_summary.py` also reads fields
+  of the report JSON: `comparison.verdict` and `comparison.newly_failing`,
+  `explanation.classification` and `explanation.causes`, and the `total`, `passed`, `failed`,
+  `errored` and `pass_rate` of `run.metrics` and `baseline.metrics`. A change to those fields or
+  their meaning would appear in the CI gate as a gate error or as wrong counts. Its tests use
+  fixtures. No other consumer of reports, stored comparisons or command output has been checked.
 
 ## Paired statistics
 
@@ -287,21 +291,13 @@ Assumptions and limits:
 
 A failure while Python is still importing the package can exit 1 before the CLI takes control.
 
-`.github/workflows/evaluation.yml` runs on pull requests that touch `scripts/`, `src/`, `tests/`,
-`prompts/`, `suites/`, `datasets/golden/`, `requirements*.txt`, `pyproject.toml`, `alembic.ini` or
-`.github/workflows/`, and it can be started by hand. The demo is a self-test in its own job. A second job
-runs `scripts/prompt_gate.sh` once per gated prompt: the base branch's file becomes the baseline
-and the pull request's file is compared with it, with the mock provider. The gated prompts are
-the customer classifier and `prompts/gate_proof`, a stand-in used to show the gate failing.
-
-`scripts/gate_summary.py` writes the job summary. It reports a verdict only when the exit code
-and the candidate report agree; anything else is shown as an error, or as not evaluated. JSON and
-HTML reports for both runs are uploaded as artifacts for 14 days, also when the gate fails. They
-hold case ids, categories and response hashes, not inputs, prompts or responses.
-
-Limits: both runs use the pull request's code, dataset and suite, so the gate detects a change
-in the prompt only. A change to `suites/`, `datasets/golden/`, `scripts/` or the workflows is
-flagged in the summary, not blocked, and a pull request can change the flagging itself.
+The `evaluation-foundation` workflow runs on pull requests that change evaluation inputs. A
+`self-test` job runs the demo, and a `gate` job compares each gated prompt with the same file at
+the pull request's base, using these exit codes. The gate uses the mock provider and a fixed
+fixture dataset and suite, so it shows how an edit to those prompts affects a scripted classifier,
+not how a real model behaves. Both runs use the pull request's own copies of the code, dataset and
+suite, so it detects a change in the prompt only. What triggers the workflow, how to read its
+results, how to run it locally and its trust model are in the [CI gate guide](ci_gates.md).
 
 ## Operational limits
 

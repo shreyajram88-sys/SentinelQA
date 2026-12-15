@@ -193,8 +193,8 @@ Other settings, such as the request and token limits, still apply.
 Results and progress are printed to standard output, and error messages to standard error. An
 unexpected exception exits 3 and never 1, so a crash cannot be mistaken for a regression. A
 failure while Python is still importing the package can still exit 1: see
-[Exit codes and CI](evaluation_methodology.md#exit-codes-and-ci), which is also the place for how a
-pull request gate uses these codes.
+[Exit codes and CI](evaluation_methodology.md#exit-codes-and-ci). How a pull request gate uses these
+codes, and how to run it locally, is in the [CI gate guide](ci_gates.md).
 
 ## Where files go
 

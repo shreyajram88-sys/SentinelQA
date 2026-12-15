@@ -11,3 +11,4 @@
 - Model response text is not persisted unless `STORE_RESPONSE_CONTENT=true`. Datasets and
   prompts are stored in plaintext; see [methodology](evaluation_methodology.md#privacy).
 - Provider error messages are sanitized and never include request content.
+- The pull request evaluation workflow runs keyless with the mock provider; its trust model and limits are in the [CI gate guide](ci_gates.md#security-and-trust-model).
