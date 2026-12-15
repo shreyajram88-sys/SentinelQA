@@ -1,10 +1,29 @@
 # SentinelQA
 
-SentinelQA is a modular quality and regression testing platform for LLM powered applications. It compares prompt or application versions against versioned golden datasets and is designed to surface quality, safety, semantic, and operational regressions before release.
+SentinelQA is a regression-testing tool for LLM prompts. It runs a prompt against a versioned golden dataset, scores the answers with deterministic evaluators, compares the run with a stored baseline using paired statistical tests (with optional latency, token and cost gates), and writes JSON and HTML reports. Hallucination, semantic, safety and PII checks are planned, not implemented: see [Known limitations](#known-limitations) and [requirements](docs/requirements.md).
+
+## Windows setup
+
+Install Python 3.13 from python.org or another trusted source, and ensure the `py` launcher or `python` is on PATH. Docker is optional. From PowerShell:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements-dev.txt -c constraints.txt
+python -m pip install --no-deps -e .
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+The last line copies the example settings to `.env` only if you do not already have one, so an existing `.env` is never overwritten.
+
+`constraints.txt` pins the versions that CI uses (Linux, Python 3.13). It is not a cross-platform lock file: pip applies it on Windows as well, and ignores pins for packages that it does not install there. Only Python 3.13 is supported.
+
+If PowerShell execution policy blocks activation, do not change system policy; invoke `.venv\Scripts\python.exe` directly instead. On Windows machines with Smart App Control enabled, some unsigned compiled extensions (seen with SQLAlchemy) may be blocked from loading with `An Application Control policy has blocked this file`. SQLAlchemy is pinned to a release verified to load.
 
 ## Try it (no API key)
 
-After the setup below, from the project root:
+After the setup above, from the project root:
 
 ```powershell
 .venv\Scripts\python.exe -m sentinelqa demo
@@ -12,22 +31,53 @@ After the setup below, from the project root:
 
 It evaluates a support-message classifier, saves a baseline, re-runs the same prompt (PASS) and then a deliberately degraded one (REGRESSION). Reports go to `reports/demo/`, the database to `data/demo.db`. The model is a scripted mock that follows the category guide in the prompt, so it shows the workflow, not how a real model would behave.
 
-## Evaluate your own prompt
+## Documentation
+
+- [Quickstart](docs/quickstart.md): evaluate your own prompt step by step, with the mock provider and an isolated database.
+- [Command-line reference](docs/cli.md): every command and option, exit codes and where files go.
+- [Suite guide](docs/suites.md): evaluators, the policy and the mock behaviour.
+- [Report guide](docs/reports.md): the JSON and HTML reports and how to read them.
+- [CI gate guide](docs/ci_gates.md): what the pull request workflows check, how to read their results and how to run the gate locally.
+- [Methodology](docs/evaluation_methodology.md): file formats, how verdicts are decided, statistics and privacy.
+- [Architecture](docs/architecture.md): layers, packages and data flow.
+- [Requirements](docs/requirements.md): the target scope and the status of each item.
+- [Roadmap](docs/development_roadmap.md): phases and what is done.
+- [Security design](docs/security_design.md): the security and privacy principles. PII protection is planned, not implemented.
+
+## Run the bundled example evaluation
+
+This example uses the repository's own fixture files (`datasets/golden/customer_support.json`, `prompts/customer_classifier/` and `suites/customer_support.json`), not files of yours. From the project root:
 
 ```powershell
 $py = ".venv\Scripts\python.exe"
-& $py -m sentinelqa run --dataset datasets/golden/customer_support.json --prompt prompts/customer_classifier/baseline.json --suite suites/customer_support.json --set-baseline main
-& $py -m sentinelqa run --dataset datasets/golden/customer_support.json --prompt prompts/customer_classifier/degraded.json --suite suites/customer_support.json --baseline main
-& $py -m sentinelqa compare --run <run-id> --baseline main
+& $py -m sentinelqa run --provider mock --dataset datasets/golden/customer_support.json --prompt prompts/customer_classifier/baseline.json --suite suites/customer_support.json --set-baseline main
+& $py -m sentinelqa run --provider mock --dataset datasets/golden/customer_support.json --prompt prompts/customer_classifier/degraded.json --suite suites/customer_support.json --baseline main
+$runId = "paste the run id printed by the second command"
+& $py -m sentinelqa compare --run $runId --baseline main
 ```
 
-Exit codes: `0` pass or improvement (without `--baseline`: every case executed), `1` regression, `2` inconclusive or execution errors, `3` usage, input or unexpected error. File formats and privacy behaviour are in [methodology](docs/evaluation_methodology.md). Datasets and prompts are stored in the database in plaintext.
+`--provider mock` makes sure that no real model is used, whatever your settings say. The run id is on the first line of the second command's output (`run <id> [...]`).
+
+What to expect:
+
+- The first command exits `0` and prints `baseline saved: main`.
+- The second exits `1` with a REGRESSION: the degraded prompt is worse on purpose.
+- The third repeats that comparison from the stored run without calling a model, and also exits `1`.
+- Running the first command again stops with `baseline already exists: main` and exit code `3`. Use another name (`--set-baseline example2` in the first command and `--baseline example2` in the second), or add `--replace` to the first command, which lets a run that passes overwrite the existing baseline.
+
+Results go to the default database, `data\sentinelqa.db`, and the reports to `reports\`. Both are relative to the current directory and ignored by Git. Unlike the quickstart, this example does not isolate its database: it stores a baseline named `main` in your normal database. The meaning of every exit code is in the [command-line reference](docs/cli.md#exit-codes).
+
+## Evaluate your own files
+
+To evaluate your own prompt, dataset and suite, follow the [quickstart](docs/quickstart.md). It builds a small example from scratch, in its own folder and database, and shows each step. The [suite guide](docs/suites.md) describes the suite format, and the dataset and prompt formats are in the [methodology](docs/evaluation_methodology.md#inputs).
 
 ## Why LLM regression detection matters
 
 Model output can change when prompts, models, retrieval data, or application code changes. Conventional unit tests rarely catch changes in correctness, groundedness, safety, latency, or cost. SentinelQA is intended to make those changes reproducible and reviewable through versioned evaluation runs and CI quality gates.
 
 ## Feature roadmap
+
+These lists are the target scope, not what exists today. The authoritative implementation status of each item is the table in [requirements](docs/requirements.md#status).
 
 ### P0 — core
 
@@ -54,26 +104,25 @@ The CLI calls shared services, which combine immutable domain models, determinis
 
 ## Technology stack
 
-Python 3.13, Pydantic Settings, FastAPI/Uvicorn, Groq (optional at runtime), SQLAlchemy/Alembic, SciPy, scikit-learn, pytest, Ruff, and Streamlit/Plotly. Local deterministic and mock-provider workflows do not require a Groq key. Dashboard libraries and heavyweight semantic/DeepEval integrations are intentionally kept in `requirements-optional.txt`; install only the integrations you plan to use.
+**Used by the current code**
+
+- Python 3.13, Pydantic and Pydantic Settings (domain models, strict loading, configuration).
+- SQLAlchemy and Alembic (storage and migrations), with SQLite by default.
+- SciPy (the exact McNemar test and the bootstrap), and Tenacity (provider retries).
+- FastAPI and Uvicorn, for the `/health` endpoint only.
+- The Groq SDK, for the optional Groq provider. No test or workflow calls Groq.
+- Development: pytest and pytest-cov, httpx (tests), Ruff and mypy.
+
+**Optional or reserved for future development (no current feature depends on them)**
+
+- Streamlit and Plotly are for the planned dashboard, which does not exist. They are in `requirements-optional.txt`.
+- sentence-transformers and DeepEval are for the planned semantic checks and optional judge, which do not exist. They are in `requirements-optional.txt`.
+
+The mock-provider workflows need no API key and no optional package.
 
 ## Repository structure
 
 The application is one package in `src/sentinelqa/`. `tests/`, `docs/`, `datasets/`, `prompts/`, `scripts/` and `.github/` hold verification, documentation, inputs and CI. Package-by-package status is in [architecture](docs/architecture.md).
-
-## Windows setup
-
-Install Python 3.13 from python.org or another trusted source, and ensure the `py` launcher or `python` is on PATH. Docker is optional. From PowerShell:
-
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
-python -m pip install --no-deps -e .
-Copy-Item .env.example .env
-```
-
-If PowerShell execution policy blocks activation, do not change system policy; invoke `.venv\Scripts\python.exe` directly instead. On Windows machines with Smart App Control enabled, some unsigned compiled extensions (seen with SQLAlchemy and scikit-learn) may be blocked from loading with `An Application Control policy has blocked this file`. SQLAlchemy and scikit-learn are pinned to releases verified to load.
 
 ## Configuration
 
@@ -100,13 +149,24 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 
 The liveness endpoint does not contact Groq or inspect downstream dependencies.
 
-## Groq provider
+## Groq provider and cost limits
 
-The mock provider is the default and needs no credentials. Set `PROVIDER=groq`, `GROQ_API_KEY` and `GROQ_MODEL` to use Groq. There is no paid-provider fallback. Retries, timeout, concurrency, rate, request, token and cost limits are configured in `.env`. Cost is reported only if you supply prices.
+The mock provider is the default. It needs no API key and makes no network calls. Groq is optional: set `PROVIDER=groq` (or pass `--provider groq`) together with `GROQ_API_KEY` and `GROQ_MODEL`. There is no fallback to another provider. The Groq adapter is tested only against a fake client; no test in this repository calls Groq.
+
+Retries, timeout, concurrency, rate limit and the budgets below are set in `.env`:
+
+- `MAX_EVALUATION_REQUESTS` and `EVALUATION_TOKEN_BUDGET` limit every run. The token limit uses an estimate until real usage is reported.
+- `MAX_COST_USD` works only when prices are configured (`GROQ_INPUT_COST_PER_MILLION` and `GROQ_OUTPUT_COST_PER_MILLION`). Without prices no cost is calculated and it has no effect. Even with prices it is checked against spend already recorded, before each call, so treat it as approximate and not as a guaranteed ceiling.
+- `COST_PROTECTION_ENABLED=false` turns off all three budgets.
+
+Cost is reported only if you supply prices.
 
 ## Security practices
 
-Secrets are environment supplied, never logged, and excluded from Git and Docker build context. Keep `.env` local, use secret stores in deployment, restrict logging of prompts and outputs, and enable planned PII redaction before storing sensitive evaluation data. Review third-party dependencies before production use.
+- **Secrets.** Keep `.env` local: it is excluded from Git and from the Docker build context. Use a secret store in deployment. The Groq key is held as a secret value in settings, and provider errors are sanitized so that they do not carry request content. That is not a guarantee that a key can never reach a log, so do not log settings or requests yourself.
+- **No PII protection.** PII detection and redaction are not implemented. No setting enables it, and the placeholder modules under `src/sentinelqa/security/` provide no protection.
+- **Stored data.** Datasets and prompts are stored in the database in plaintext, and the database is not encrypted. What is stored and what appears in reports is set out in the [privacy section of the methodology](docs/evaluation_methodology.md#privacy). Keep sensitive data out of datasets and prompts.
+- Review third-party dependencies before production use.
 
 ## Development status
 
@@ -114,10 +174,10 @@ SentinelQA runs deterministic evaluations, stores them, compares a run with a ba
 
 ## Known limitations
 
-- Confidence intervals are not shown in reports yet; small datasets give weak statistical evidence.
+- Reports show confidence intervals for the overall pass rate and for each evaluator, not for categories. Small datasets give weak statistical evidence.
 - No LLM judge, hallucination, semantic or security checks, and no PII redaction.
 - No dashboard, and the API offers only a health check.
 - The demo uses a scripted mock, not a language model.
 - The Groq adapter is tested only against a fake client.
-- The Docker image and GitHub Actions workflows have not been run.
+- The Docker image has never been built, so it is untested. The `tests` workflow runs on pushes and pull requests, and the `evaluation-foundation` workflow runs on pull requests only, not after a merge. Its regression gate covers two prompts with the mock provider, so it says nothing about a real model. It was shown to pass and to fail on pull requests; see the [CI gate guide](docs/ci_gates.md).
 - The demo runs from a source checkout only. The Docker image is the API server and deliberately leaves out datasets, prompts and suites.

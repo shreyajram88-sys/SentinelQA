@@ -12,6 +12,7 @@ Unknown fields, repeated keys or ids and NaN are rejected. Blank lines are ignor
 Placeholders are not allowed in `system`. Parameters: `temperature`, `max_tokens`.
 
 **Suite**: `{"name", "evaluators": [{"id", "type", "config"}], "policy"?, "mock_behaviour"?}`.
+Every field, evaluator option and example is in the [suite guide](suites.md).
 
 Identity is a SHA-256 of content. Version labels and descriptions are not part of it.
 
@@ -73,7 +74,8 @@ not 1, and `"0.05"` is rejected.
 | field | default | meaning |
 |---|---|---|
 | `significance_level` | 0.05 | 0.001 to 0.1; used by every quality test, with intervals at 1 minus it |
-| `max_pass_rate_drop`, `max_metric_drop`, `metric_max_drop` | 0.05 | practical tolerances |
+| `max_pass_rate_drop`, `max_metric_drop` | 0.05 | practical tolerances |
+| `metric_max_drop` | `{}` | map of evaluator id to tolerance: overrides `max_metric_drop` for the evaluators named in it |
 | `category_max_drop` | unset | see Categories |
 | `max_unevaluated_passing_rate` | unset | see Errors and missing cases |
 | `max_newly_failing_rate` | unset | see Offsetting changes |
@@ -200,11 +202,20 @@ gates are inconclusive with it. Duplicate inputs are served from the cache and b
 and cost gates; set `CACHE_SIZE=0` when measuring them. Latency depends on the machine and
 network of each run.
 
-**Dataset drift.** When datasets differ, added, removed and changed case ids and category
-counts are recorded. Reports do not show this detail yet.
-
 A PASS is not proof of equivalence: when the pass-rate interval still allows a drop beyond the
 tolerance, the verdict carries an `insufficient evidence` warning.
+
+## Dataset drift
+
+Two runs on different dataset content cannot be compared: the comparison is INCONCLUSIVE with
+classification `invalid_comparison` (see Verdicts). When both datasets are available, the
+comparison also records how they differ: the added, removed and changed case ids, and the number
+of cases per category in each dataset. Only ids and counts are kept, never case content.
+
+The HTML report has a "Dataset drift" section and the JSON report has the same data under
+`explanation`. Its status is `changed`, `unchanged`, `unknown` (the datasets could not be
+compared) or `not compared` (a run without a baseline). The HTML report lists at most 200
+entries per list; the JSON report keeps them all.
 
 ## Compatibility and rollback
 
@@ -227,8 +238,12 @@ tolerance, the verdict carries an `insufficient evidence` warning.
   `paired_threshold`, `regressed` means a confirmed regression, comparison rates cover paired
   cases, `inconclusive_causes` has new values and `reasons` includes warnings. The unchanged
   version number is not a promise of the same meaning.
-- `scripts/prompt_gate.sh` relies on exit codes only. Other consumers of reports, stored
-  comparisons or command output have not been checked.
+- `scripts/prompt_gate.sh` relies on exit codes only. `scripts/gate_summary.py` also reads fields
+  of the report JSON: `comparison.verdict` and `comparison.newly_failing`,
+  `explanation.classification` and `explanation.causes`, and the `total`, `passed`, `failed`,
+  `errored` and `pass_rate` of `run.metrics` and `baseline.metrics`. A change to those fields or
+  their meaning would appear in the CI gate as a gate error or as wrong counts. Its tests use
+  fixtures. No other consumer of reports, stored comparisons or command output has been checked.
 
 ## Paired statistics
 
@@ -276,20 +291,13 @@ Assumptions and limits:
 
 A failure while Python is still importing the package can exit 1 before the CLI takes control.
 
-`.github/workflows/evaluation.yml` runs on pull requests that touch code, tests, prompts, suites,
-golden data, requirements or workflows. The demo is a self-test in its own job. A second job
-runs `scripts/prompt_gate.sh` once per gated prompt: the base branch's file becomes the baseline
-and the pull request's file is compared with it, with the mock provider. The gated prompts are
-the customer classifier and `prompts/gate_proof`, a stand-in used to show the gate failing.
-
-`scripts/gate_summary.py` writes the job summary. It reports a verdict only when the exit code
-and the candidate report agree; anything else is shown as an error, or as not evaluated. JSON and
-HTML reports for both runs are uploaded as artifacts for 14 days, also when the gate fails. They
-hold case ids, categories and response hashes, not inputs, prompts or responses.
-
-Limits: both runs use the pull request's code, dataset and suite, so the gate detects a change
-in the prompt only. A change to `suites/`, `datasets/golden/`, `scripts/` or the workflows is
-flagged in the summary, not blocked, and a pull request can change the flagging itself.
+The `evaluation-foundation` workflow runs on pull requests that change evaluation inputs. A
+`self-test` job runs the demo, and a `gate` job compares each gated prompt with the same file at
+the pull request's base, using these exit codes. The gate uses the mock provider and a fixed
+fixture dataset and suite, so it shows how an edit to those prompts affects a scripted classifier,
+not how a real model behaves. Both runs use the pull request's own copies of the code, dataset and
+suite, so it detects a change in the prompt only. What triggers the workflow, how to read its
+results, how to run it locally and its trust model are in the [CI gate guide](ci_gates.md).
 
 ## Operational limits
 

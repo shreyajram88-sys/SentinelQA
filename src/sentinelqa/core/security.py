@@ -1,4 +1,4 @@
-"""Shared security helpers. PII redaction policy is implemented in security/."""
+"""Credential masking helpers. PII detection and redaction are not implemented."""
 
 from typing import Any
 
