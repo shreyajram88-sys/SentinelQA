@@ -1,4 +1,4 @@
-"""Run lifecycle. Executing evaluators is Phase 2."""
+"""Run lifecycle: creating runs, status transitions, and recording case results and metrics."""
 
 import hashlib
 import uuid
