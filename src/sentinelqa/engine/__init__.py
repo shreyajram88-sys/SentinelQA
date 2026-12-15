@@ -1,1 +1,1 @@
-"""Evaluation and comparison engine; implementation pending."""
+"""Evaluation and comparison engine; four planned modules remain placeholders."""

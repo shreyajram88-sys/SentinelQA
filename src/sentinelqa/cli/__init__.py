@@ -1,1 +1,1 @@
-"""Command-line entry points; evaluation commands are pending."""
+"""Command-line interface for database, evaluation, comparison, and demo commands."""
