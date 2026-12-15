@@ -130,7 +130,7 @@ Cost is reported only if you supply prices.
 ## Security practices
 
 - **Secrets.** Keep `.env` local: it is excluded from Git and from the Docker build context. Use a secret store in deployment. The Groq key is held as a secret value in settings, and provider errors are sanitized so that they do not carry request content. That is not a guarantee that a key can never reach a log, so do not log settings or requests yourself.
-- **No PII protection.** PII detection and redaction are not implemented. The `PII_REDACTION_ENABLED` setting currently has no effect, and the placeholder modules under `src/sentinelqa/security/` provide no protection.
+- **No PII protection.** PII detection and redaction are not implemented. No setting enables it, and the placeholder modules under `src/sentinelqa/security/` provide no protection.
 - **Stored data.** Datasets and prompts are stored in the database in plaintext, and the database is not encrypted. What is stored and what appears in reports is set out in the [privacy section of the methodology](docs/evaluation_methodology.md#privacy). Keep sensitive data out of datasets and prompts.
 - Review third-party dependencies before production use.
 

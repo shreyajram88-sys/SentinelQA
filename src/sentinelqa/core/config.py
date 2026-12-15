@@ -28,8 +28,6 @@ class Settings(BaseSettings):
     evaluation_token_budget: int = 20_000
     max_evaluation_requests: int = 100
     cost_protection_enabled: bool = True
-    judge_enabled: bool = False
-    pii_redaction_enabled: bool = True
     provider: Literal["mock", "groq"] = "mock"
     requests_per_minute: int | None = Field(default=None, ge=1)
     retry_backoff_seconds: float = Field(default=1.0, ge=0)

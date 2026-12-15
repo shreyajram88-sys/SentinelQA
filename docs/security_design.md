@@ -3,7 +3,7 @@
 - Store credentials in environment injection or a managed secret store; never commit `.env` or print secret values.
 - Do not send prompts or outputs to hosted providers unless a user explicitly runs a live evaluation.
 - Keep mock and deterministic paths network-free.
-- Apply configurable PII detection/redaction before persistence or external transmission; implementation is pending.
+- Planned: detect and redact PII before persistence or external transmission. This is not implemented, and no setting controls it yet.
 - Treat datasets, prompts, and model output as untrusted input, including prompt injection fixtures.
 - Restrict logs to operational metadata; avoid raw prompts, responses, and credentials by default.
 - Apply request, token, concurrency, and retry budgets to prevent runaway usage.
