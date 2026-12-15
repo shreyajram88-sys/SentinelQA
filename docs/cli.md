@@ -18,7 +18,8 @@ compare ...`.) Set up the environment first: see [Windows setup](../README.md#wi
 Run every command from the project root. Relative paths, the default database and the default
 report directories are resolved from the current directory, and a `.env` file is read from there
 too (see [Configuration](../README.md#configuration)). Settings such as `PROVIDER`, `DATABASE_URL`
-and the request, token and cost limits come from the environment or that file.
+and the request, token and cost limits come from the environment or that file. A `DATABASE_URL`
+environment variable that you have set takes precedence over the `DATABASE_URL` in `.env`.
 
 `--help` works on every command and exits 0. A command-line mistake (a missing required option, an
 unknown option or a bad choice) prints the usage and exits **3**, not argparse's usual 2, so that a

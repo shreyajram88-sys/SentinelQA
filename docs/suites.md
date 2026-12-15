@@ -324,8 +324,11 @@ causes under [Verdicts](evaluation_methodology.md#verdicts).
 | Unknown `mock_behaviour` | `unknown mock behaviour: echo` | Omit it, or use `keyword_classifier` |
 | `expected` missing for `exact_match` or `numeric_tolerance` | Cases are reported as errors, with evaluator errors in the run summary | Add `expected` to every case, or use a type that does not need it |
 
-The messages below show the field-level detail. Full loader errors include the suite file path
-followed by the validation message.
+The messages below show the field-level detail. Errors in the structure of the file (names, types,
+duplicate ids, policy values) are found when the file is loaded, and read `error: <file path>:
+<message>`. Errors in an evaluator's configuration (an unknown type, unknown keys, an invalid
+pattern or schema) and an unknown `mock_behaviour` are found when the run starts, and have no file
+path: they read `error: <message>`.
 
 ## Limits
 

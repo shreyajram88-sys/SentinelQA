@@ -1,6 +1,6 @@
 # SentinelQA
 
-SentinelQA is a modular quality and regression testing platform for LLM powered applications. It compares prompt or application versions against versioned golden datasets and is designed to surface quality, safety, semantic, and operational regressions before release.
+SentinelQA is a regression-testing tool for LLM prompts. It runs a prompt against a versioned golden dataset, scores the answers with deterministic evaluators, compares the run with a stored baseline using paired statistical tests (with optional latency, token and cost gates), and writes JSON and HTML reports. Hallucination, semantic, safety and PII checks are planned, not implemented: see [Known limitations](#known-limitations) and [requirements](docs/requirements.md).
 
 ## Windows setup
 
@@ -39,6 +39,7 @@ It evaluates a support-message classifier, saves a baseline, re-runs the same pr
 - [Architecture](docs/architecture.md): layers, packages and data flow.
 - [Requirements](docs/requirements.md): the target scope and the status of each item.
 - [Roadmap](docs/development_roadmap.md): phases and what is done.
+- [Security design](docs/security_design.md): the security and privacy principles. PII protection is planned, not implemented.
 
 ## Run the bundled example evaluation
 
@@ -72,6 +73,8 @@ To evaluate your own prompt, dataset and suite, follow the [quickstart](docs/qui
 Model output can change when prompts, models, retrieval data, or application code changes. Conventional unit tests rarely catch changes in correctness, groundedness, safety, latency, or cost. SentinelQA is intended to make those changes reproducible and reviewable through versioned evaluation runs and CI quality gates.
 
 ## Feature roadmap
+
+These lists are the target scope, not what exists today. The authoritative implementation status of each item is the table in [requirements](docs/requirements.md#status).
 
 ### P0 — core
 
