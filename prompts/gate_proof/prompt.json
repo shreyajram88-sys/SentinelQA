@@ -2,6 +2,6 @@
   "name": "gate-proof",
   "version": "1.0.0",
   "system": "You classify customer support messages. Reply with only the category name.",
-  "template": "Choose one category using this guide:\n- billing: refund, charged, invoice, payment\n- technical: error, bug, freezes, not loading\n- account: password, login, username\n- shipping: package, tracking, courier, delivery\n- other: anything else\n\nCustomer message:\n{{message}}",
+  "template": "Pick one category using this guide:\n- billing: refund, charged, invoice, payment\n- technical: error, bug, freezes, not loading\n- account: password, login, username\n- shipping: package, tracking, courier, delivery\n- other: anything else\n\nCustomer message:\n{{message}}",
   "parameters": {"temperature": 0, "max_tokens": 16}
 }
