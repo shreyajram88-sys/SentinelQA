@@ -10,6 +10,7 @@ on:
       - "suites/**"
       - "datasets/golden/**"
       - "requirements*.txt"
+      - "constraints.txt"
       - "pyproject.toml"
       - "alembic.ini"
       - ".github/workflows/**"
@@ -30,8 +31,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -r requirements.txt -c constraints.txt
       - run: python -m pip install --no-deps -e .
+      - run: python -m pip check
       - run: python -m sentinelqa demo
   # Each prompt against the same file at the base revision. The job fails on a regression
   # (gate exit 1), an inconclusive result (2) or an error (3).
@@ -57,8 +59,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -r requirements.txt -c constraints.txt
       - run: python -m pip install --no-deps -e .
+      - run: python -m pip check
       - name: Compare the prompt with the base branch
         id: gate
         run: |
