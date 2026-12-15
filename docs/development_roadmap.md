@@ -3,27 +3,28 @@
 | Phase | Scope | State |
 |---|---|---|
 | 0 | Environment, repository baseline | Done |
-| 1 | Package layout, domain models, provider controls, persistence, services | Done locally; CI and Docker build not yet run |
-| 2 | Dataset/prompt loading, evaluators, runner, baselines, comparison, threshold verdicts, reports | Done locally; CI not yet run |
-| 3 | McNemar, bootstrap intervals, practical significance, category and drift analysis | Next, on approval |
-| 4 | Hallucination, semantic and security checks, PII redaction, clustering, human review, replay, optional judge | Planned |
-| 5 | Cost forecasting, tracing, history, audit, Slack alerts, release-readiness score | Planned |
-| 6 | Full CLI, versioned API with authentication, dashboard | Planned |
+| 1 | Package layout, domain models, provider controls, persistence, services | Done. The `tests` workflow has passed on GitHub. The Docker image has not been built |
+| 2 | Dataset/prompt loading, evaluators, runner, baselines, comparison, threshold verdicts, reports | Done. The `tests` workflow has passed on GitHub |
+| 3 | McNemar, bootstrap intervals, practical significance, category and drift analysis | Implemented. Closes with Stage F, below |
+| 3, Stage F | Report sections, pull request regression gate, documentation cleanup, reproducible installation | Report sections and the gate are done; the gate passed and failed as expected on pull requests. Documentation cleanup is in progress. Reproducible installation is not started |
+| 4 | Hallucination, semantic and security checks, PII redaction, clustering, human review, replay, optional judge | Planned, not started |
+| 5 | Cost forecasting, tracing, history, audit, Slack alerts, release-readiness score | Planned, not started |
+| 6 | Full CLI, versioned API with authentication, dashboard | Planned. The CLI has `db upgrade`, `run`, `compare` and `demo`; the API has only `/health`; there is no dashboard |
 | 7 | Hardening: end-to-end and security tests, dependency audit | Planned |
-| 8 | GitHub publication and CI quality gates (needs owner approval) | Planned |
+| 8 | GitHub publication and CI quality gates | Partly done: the repository is published on GitHub, and the `tests` and `evaluation-foundation` workflows exist and have passed. Not done or not verified: the Docker build, deployment, branch protection, required-check configuration and release steps |
 | 9 | Deployment (needs owner approval) | Planned |
 
 ## Requirement status
 
 | Requirement | Status |
 |---|---|
-| P0 Evaluation engine | Implemented (deterministic evaluators) |
+| P0 Evaluation engine | Implemented (six deterministic evaluators; no LLM judge) |
 | P0 Golden dataset management and versioning | Partial: load, validate, hash, store; no listing, import or export commands |
 | P0 Prompt registry and versioning | Partial: load, hash, store; no listing or history commands |
 | P0 Baseline comparison | Implemented |
 | P0 Regression detection | Implemented: tolerances confirmed by paired tests |
-| P0 Statistical testing | Implemented (McNemar, Newcombe, Holm, bootstrap); not yet in reports or suite settings |
-| P0 CI/CD quality gates | Partial: written, never run on GitHub; one prompt, mock provider |
+| P0 Statistical testing | Implemented (McNemar, Newcombe, Holm, bootstrap), used for verdicts and shown in reports. The formulas have not been checked against published numeric examples |
+| P0 CI/CD quality gates | Implemented for pull requests: the mock provider, two prompts (the customer classifier and a stand-in). It passed and failed as expected on pull requests. It does not run after a merge, and it never calls a model |
 | P0 HTML and JSON reports | Implemented |
 | P1 Hallucination detection | Planned, Phase 4 |
 | P1 Semantic regression detection | Planned, Phase 4 |
@@ -32,16 +33,16 @@
 | P1 Failure clustering | Planned, Phase 4 |
 | P1 Evaluation replay | Planned, Phase 4; run records hold the needed hashes and settings |
 | P1 Observability and tracing | Planned, Phase 5; structured logger only |
-| P1 Cost and budget protection | Partial: budgets and limits enforced; no forecasting |
-| P1 PII detection and redaction | Planned, Phase 4 |
-| Dataset drift detection | Planned, Phase 3 |
-| Category-level analysis | Partial: categories recorded; analysis in Phase 3 |
+| P1 Cost and budget protection | Partial: budgets and limits enforced; no forecasting; the cost cap needs configured prices |
+| P1 PII detection and redaction | Planned, Phase 4; not implemented |
+| Dataset drift detection | Implemented: added, removed and changed case ids and category counts, shown in reports. Datasets that differ make the comparison inconclusive |
+| Category-level analysis | Implemented: category pass rates, paired tests and verdict rules. Categories have no confidence intervals |
 | Historical evaluation tracking | Partial: runs stored; no query or trend views |
-| Failure investigation and root cause | Partial: per-case reasons and newly failing cases |
+| Failure investigation and root cause | Partial: per-case reasons, newly failing cases and exclusions |
 | Slack notifications | Planned, Phase 5 |
-| CLI, API and dashboard execution | Partial: CLI; API is a health check; dashboard in Phase 6 |
-| Cost, latency and token metrics | Implemented; cost needs configured prices |
-| Multi-provider-ready architecture | Implemented (mock and Groq) |
+| CLI, API and dashboard execution | Partial: CLI and the pull request gate; the API is a health check; the dashboard is planned for Phase 6 |
+| Cost, latency and token metrics | Implemented; cost needs configured prices. Gates on them are optional |
+| Multi-provider-ready architecture | Implemented (mock and Groq). The Groq adapter is tested only against a fake client |
 | Release-readiness score | Planned, Phase 5 |
 
 The full feature list is in [requirements](requirements.md).

@@ -28,14 +28,15 @@ place that wires services to concrete storage.
 | `domain/` | Dataset, prompt, generation, run, suite and comparison models |
 | `providers/` | Contract, mock, Groq adapter, resilient wrapper, factory |
 | `budgets/` | Request, token and cost budget; rate limiter; cost estimate |
-| `engine/` | Evaluators, runner, metrics, compatibility checks, threshold detector |
+| `engine/` | Evaluators, runner, scoring, compatibility checks, threshold detector, pairing, statistics, measurement gates, drift detector |
 | `services/` | Catalog, run lifecycle, evaluation and baselines |
 | `loading.py`, `workflows.py` | Strict file loading; file-to-report workflows |
-| `reporting/` | JSON and HTML reports |
+| `reporting/` | JSON report (with its `explanation` block) and the HTML report |
 | `storage/` | SQLAlchemy models, repositories, Alembic migrations |
 | `api/` | Liveness route only |
 | `cli/` | `db upgrade`, `run`, `compare`, `demo` |
-| `evaluation/`, `security/`, `human_review/`, `observability/`, `alerts/`, `dashboard/`, rest of `engine/` | Placeholders for planned features |
+| `evaluation/`, `security/`, `human_review/`, `observability/`, `alerts/`, `dashboard/` | Placeholders only: modules with no implementation, for planned features |
+| `engine/failure_clusterer.py`, `hallucination_detector.py`, `semantic_evaluator.py`, `security_evaluator.py` | Placeholders for planned features |
 
 ## Versioning and reproducibility
 

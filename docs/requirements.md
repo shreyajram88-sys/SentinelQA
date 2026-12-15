@@ -1,34 +1,55 @@
-# SentinelQA requirements and agreed scope
+# SentinelQA requirements and target scope
+
+This document lists the **target scope** agreed for SentinelQA. It is what the project aims to
+cover, not a description of what exists today. The status of each item is in the table below;
+the phase plan is in the [roadmap](development_roadmap.md).
 
 SentinelQA evaluates versions of prompts and LLM-powered applications against versioned golden datasets. It should identify quality degradation, hallucinations, semantic and security regressions, performance changes, and operational problems. Evaluation runs must be reproducible and usable as CI quality gates.
 
-## P0 — core features
+## Status
 
-1. LLM evaluation engine.
-2. Golden dataset management.
-3. Prompt registry and versioning.
-4. Baseline comparison.
-5. Regression detection.
-6. Statistical significance testing.
-7. CI/CD quality gates.
-8. HTML and JSON reports.
+**Implemented**: works in the current code. **Partial**: part of the item works; the gap is named.
+**Not started**: nothing usable exists yet, though a package may hold an empty placeholder.
 
-## P1 — advanced features
+### P0 — core features
 
-9. Hallucination detection.
-10. Semantic regression detection.
-11. Prompt injection and security regression tests.
-12. Human-in-the-loop evaluation.
-13. Failure clustering.
-14. Evaluation replay.
-15. LLM observability and tracing.
-16. Cost protection and API budgets.
-17. PII detection and redaction.
+| # | Feature | Status |
+|---|---|---|
+| 1 | LLM evaluation engine | Implemented: six deterministic evaluators, no LLM judge |
+| 2 | Golden dataset management | Partial: load, validate, hash, store; no listing, import or export commands |
+| 3 | Prompt registry and versioning | Partial: load, hash, store; no listing or history commands |
+| 4 | Baseline comparison | Implemented |
+| 5 | Regression detection | Implemented |
+| 6 | Statistical significance testing | Implemented; formulas not checked against published examples |
+| 7 | CI/CD quality gates | Implemented for pull requests, with the mock provider and two prompts |
+| 8 | HTML and JSON reports | Implemented |
 
-## Supporting capabilities
+### P1 — advanced features
 
-Category-level analysis; dataset drift detection; historical evaluation tracking; failure investigation; Slack notifications; multi-provider-ready interfaces with Groq as the primary hosted provider; CLI, API, GitHub Actions, and dashboard execution modes.
+| # | Feature | Status |
+|---|---|---|
+| 9 | Hallucination detection | Not started |
+| 10 | Semantic regression detection | Not started |
+| 11 | Prompt injection and security regression tests | Not started |
+| 12 | Human-in-the-loop evaluation | Not started |
+| 13 | Failure clustering | Not started |
+| 14 | Evaluation replay | Not started |
+| 15 | LLM observability and tracing | Not started; a structured logger exists |
+| 16 | Cost protection and API budgets | Partial: budgets and limits are enforced; no forecasting; the cost cap needs configured prices |
+| 17 | PII detection and redaction | Not started |
+
+### Supporting capabilities
+
+| Capability | Status |
+|---|---|
+| Category-level analysis | Implemented; no category confidence intervals |
+| Dataset drift detection | Implemented |
+| Historical evaluation tracking | Partial: runs are stored; no query or trend views |
+| Failure investigation | Partial: per-case reasons, newly failing cases and exclusions |
+| Slack notifications | Not started |
+| Multi-provider-ready interfaces, Groq as the primary hosted provider | Implemented for the mock and Groq providers; the Groq adapter is tested only against a fake client |
+| CLI, API, GitHub Actions and dashboard execution modes | Partial: CLI and the pull request gate; the API is a health check; no dashboard |
 
 ## Constraints
 
-Mock and deterministic evaluation must work without API credentials. Groq is the primary hosted provider; no paid provider is required or used as a fallback. Model names and API budgets are configurable. PII controls, secret hygiene, and non-sensitive logging are design requirements. Phase 0 creates boundaries and scaffolding only; it does not claim these behaviors are implemented.
+Mock and deterministic evaluation must work without API credentials. Groq is the primary hosted provider; no paid provider is required or used as a fallback. Model names and API budgets are configurable. PII controls, secret hygiene, and non-sensitive logging are design requirements. Secret hygiene and budgets are in place; PII redaction is not implemented, so keep sensitive data out of datasets and prompts (see the [methodology](evaluation_methodology.md#privacy)).
