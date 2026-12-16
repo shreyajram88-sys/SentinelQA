@@ -1,16 +1,25 @@
-.git
-.venv
-__pycache__
-.pytest_cache
-.ruff_cache
-.env
-.env.*
-!.env.example
-*.py[cod]
-data
-tests
-.mypy_cache
-.coverage
+# Allow-list: nothing enters the build context unless it is named below.
+# The image builds the wheel from these files only (see tests/unit/test_docker_context.py).
+*
+
+# What `pip wheel` needs: pyproject.toml reads README.md, LICENSE (packaged into the wheel's
+# metadata) and requirements.txt (the dependency list). constraints.txt pins the installs.
+!pyproject.toml
+!README.md
+!LICENSE
+!requirements.txt
+!constraints.txt
+!src
+
+# Generated, local and secret files that can sit inside the allowed folders.
 **/__pycache__
+**/__pycache__/**
 **/*.py[cod]
 **/*.egg-info
+**/*.egg-info/**
+**/.env
+**/.env.*
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.log

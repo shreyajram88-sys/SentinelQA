@@ -66,6 +66,10 @@ REPOSITORY_TESTS = (
     "tests/unit/test_evaluation_workflow.py",
     "tests/unit/test_version_consistency.py",
     "tests/unit/test_wheel_workflow.py",
+    "tests/unit/test_docker_compose.py",
+    "tests/unit/test_docker_context.py",
+    "tests/unit/test_docker_workflow.py",
+    "tests/unit/test_dockerfile.py",
     "tests/integration/test_installed_wheel.py",
 )
 # Fixtures and helpers the remaining tests read relative to the repository root.
