@@ -24,3 +24,23 @@ jobs:
       - run: alembic check
       - run: pytest --cov --cov-report=term-missing
 
+  # Builds the wheel, installs it into a clean environment and runs the checks and the test suite
+  # there (scripts/verify_wheel.py). Needs the package index; no secrets and no model calls.
+  wheel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # nothing here talks to GitHub after the checkout
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install -r requirements-dev.txt -c constraints.txt
+      - run: python -m pip install --no-deps -e . # tests/conftest.py imports sentinelqa
+      - run: python -m pip check
+      - name: Build the wheel and verify it in a clean environment
+        env:
+          SENTINELQA_VERIFY_WHEEL: "1"
+        run: python -m pytest tests/integration/test_installed_wheel.py -rP

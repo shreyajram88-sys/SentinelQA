@@ -54,6 +54,7 @@ REPOSITORY_TESTS = (
     "tests/unit/test_dependency_constraints.py",
     "tests/unit/test_evaluation_workflow.py",
     "tests/unit/test_version_consistency.py",
+    "tests/unit/test_wheel_workflow.py",
     "tests/integration/test_installed_wheel.py",
 )
 # Fixtures and helpers the remaining tests read relative to the repository root.
@@ -371,7 +372,7 @@ def check_installed_tests(python: Path, scratch: Path, env: dict[str, str]) -> s
     command += ["-o", "addopts=", "--continue-on-collection-errors"]
     command += [f"--ignore={name}" for name in REPOSITORY_TESTS]
     done = run(command, copy, env, timeout=1800)
-    tail = "\n".join(done.stdout.splitlines()[-15:])
+    tail = "\n".join(done.stdout.splitlines()[-40:])
     require(done.returncode == 0, f"the tests failed against the installed wheel:\n{tail}")
     require(ISOLATION_SUMMARY in done.stdout, "the isolation guard did not report")
     summary = [line for line in done.stdout.splitlines() if " passed" in line]

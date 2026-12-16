@@ -31,5 +31,6 @@ def test_a_freshly_built_wheel_installs_and_works_without_the_checkout() -> None
         check=False,
     )
     assert done.returncode == 0, done.stdout + done.stderr
+    print(done.stdout)
     assert "INSTALLED WHEEL VERIFIED" in done.stdout
     assert "installed test suite" in done.stdout
