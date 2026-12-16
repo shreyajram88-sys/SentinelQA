@@ -44,3 +44,19 @@ jobs:
         env:
           SENTINELQA_VERIFY_WHEEL: "1"
         run: python -m pytest tests/integration/test_installed_wheel.py -rP
+
+  # Builds the production image from the Dockerfile and its allow-listed context, then runs it
+  # (scripts/verify_docker.sh). Docker is preinstalled on ubuntu-latest. The build needs Docker Hub
+  # for the base image and the package index; there are no secrets and no model calls. The image
+  # installs its dependencies with constraints.txt itself, so the runner installs no Python packages.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # nothing here talks to GitHub after the checkout
+      - name: Build the production image
+        run: docker build --progress=plain --tag sentinelqa:ci .
+      - name: Smoke-test the image
+        run: bash scripts/verify_docker.sh sentinelqa:ci

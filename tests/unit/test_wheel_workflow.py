@@ -19,7 +19,7 @@ def wheel_steps() -> list[dict[str, Any]]:
 
 
 def test_the_wheel_job_runs_beside_the_test_job() -> None:
-    assert set(WORKFLOW["jobs"]) == {"test", "wheel"}
+    assert set(WORKFLOW["jobs"]) == {"test", "wheel", "docker"}
     assert "needs" not in WORKFLOW["jobs"]["wheel"]  # runs in parallel with the test job
 
 
