@@ -16,6 +16,10 @@ The demonstration reads its fixtures (datasets, prompts, suites) from the checko
 """
 
 import argparse
+import base64
+import csv
+import hashlib
+import io
 import json
 import os
 import re
@@ -25,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 import venv
+import zipfile
 from collections.abc import Callable, Sequence
 from contextlib import closing
 from pathlib import Path
@@ -41,6 +46,12 @@ CORE_TABLES = {
     "evaluation_runs",
     "prompt_versions",
 }
+# Files the wheel must contain that no other check would miss: `py.typed` is only read by type
+# checkers, and the migration template only when a migration is generated.
+REQUIRED_MEMBERS = (
+    "sentinelqa/py.typed",
+    "sentinelqa/storage/migrations/script.py.mako",
+)
 # Settings that must not leak from the caller's environment into the checks.
 SETTING_PREFIXES = (
     "APP_ENV", "DATABASE_", "LOG_", "API_TIMEOUT", "MAX_", "EVALUATION_", "COST_", "PROVIDER",
@@ -205,6 +216,60 @@ def probe(python: Path, run_dir: Path, env: dict[str, str]) -> dict[str, Any]:
     output = require_ok(run([python, "-I", "-c", PROBE], run_dir, env), "the import probe")
     found: dict[str, Any] = json.loads(output)
     return found
+
+
+def check_wheel_contents(wheel: Path) -> str:
+    """Read the wheel file itself: the required resources and the integrity of its RECORD."""
+    require(zipfile.is_zipfile(wheel), f"{wheel.name} is not a zip archive")
+    with zipfile.ZipFile(wheel) as archive:
+        members = [name for name in archive.namelist() if not name.endswith("/")]
+        require(len(members) == len(set(members)), "the wheel lists a file more than once")
+        missing = [name for name in REQUIRED_MEMBERS if name not in members]
+        require(not missing, f"the wheel does not contain {', '.join(missing)}")
+        records = [n for n in members if n.endswith(".dist-info/RECORD") and n.count("/") == 1]
+        require(len(records) == 1, f"expected one dist-info/RECORD, found {records}")
+        record = records[0]
+        rows = list(csv.reader(io.StringIO(archive.read(record).decode("utf-8"))))
+        problems: list[str] = []
+        listed: set[str] = set()
+        for row in rows:
+            if len(row) != 3:
+                problems.append(f"RECORD has a malformed row: {row}")
+                continue
+            name, hash_field, size_field = row
+            listed.add(name)
+            if name == record:
+                if hash_field or size_field:
+                    problems.append(f"{record} must list itself with no hash or size")
+                continue
+            if name not in members:
+                problems.append(f"{name} is listed in RECORD but not in the wheel")
+                continue
+            algorithm, _, value = hash_field.partition("=")
+            if algorithm != "sha256":
+                problems.append(f"{name}: RECORD must use a sha256 hash, found {hash_field!r}")
+                continue
+            data = archive.read(name)
+            actual = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
+            if value != actual:
+                problems.append(
+                    f"{name}: hash differs from RECORD (listed {value}, actual {actual})"
+                )
+            if size_field != str(len(data)):
+                problems.append(
+                    f"{name}: size differs from RECORD (listed {size_field}, actual {len(data)})"
+                )
+        if record not in listed:
+            problems.append(f"{record} does not list itself")
+        problems += [
+            f"{name} is in the wheel but not listed in RECORD"
+            for name in members
+            if name not in listed
+        ]
+        require(not problems, "wheel RECORD check failed:\n  " + "\n  ".join(problems))
+    return (
+        f"{len(members)} files; py.typed and script.py.mako present; RECORD hashes and sizes match"
+    )
 
 
 def check_metadata(info: dict[str, Any], wheel: Path) -> str:
@@ -402,6 +467,7 @@ def run_checks(
     report("clean install", True, f"{wheel.name} installed with constraints.txt; pip check clean")
     info = probe(python, run_dir, env)
     steps: list[tuple[str, Callable[[], str]]] = [
+        ("wheel contents", lambda: check_wheel_contents(wheel)),
         ("installed metadata", lambda: check_metadata(info, wheel)),
         ("import isolation", lambda: check_isolation(info)),
         ("command line", lambda: check_cli(python, run_dir, env)),

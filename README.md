@@ -49,6 +49,7 @@ $env:SENTINELQA_VERIFY_WHEEL = "1"
 .venv\Scripts\python.exe -m pytest tests/integration/test_installed_wheel.py -rP
 ```
 
+- It also reads the wheel file itself (the "wheel contents" step): the wheel must contain `sentinelqa/py.typed` and `sentinelqa/storage/migrations/script.py.mako`, and have exactly one `RECORD`. Every `RECORD` row must name a file that is in the wheel, with a matching SHA-256 hash and size, and `RECORD` must list itself with empty hash and size fields. A duplicate file, or a file in the wheel that `RECORD` does not list, fails the check. A failure names the file and the mismatch. Signatures are not checked. The checking code has fast tests in `tests/integration/test_installed_wheel.py` that build small wheels and need no network.
 - It needs network access to the package index, for the build backend and the dependencies. It needs no API key and makes no model call: the demo uses the mock provider.
 - On one Windows machine the script took about 1 minute, and about 5 minutes with `--installed-tests`. These are single measurements, not guarantees.
 - The demo still reads its datasets, prompts and suites from a source checkout, because the wheel does not contain them.
