@@ -6,7 +6,7 @@
 | 1 | Package layout, domain models, provider controls, persistence, services | Done. The `tests` workflow has passed on GitHub. The Docker image has not been built |
 | 2 | Dataset/prompt loading, evaluators, runner, baselines, comparison, threshold verdicts, reports | Done. The `tests` workflow has passed on GitHub |
 | 3 | McNemar, bootstrap intervals, practical significance, category and drift analysis | Implemented. Closes with Stage F, below |
-| 3, Stage F | Report sections, pull request regression gate, documentation cleanup, reproducible installation | Report sections and the gate are done; the gate passed and failed as expected on pull requests. Documentation cleanup is in progress. Reproducible installation is not started |
+| 3, Stage F | Report sections, pull request regression gate, documentation cleanup, reproducible installation | Report sections and the gate are done; the gate passed and failed as expected on pull requests. Documentation cleanup is in progress. Reproducible installation: dependency constraints are merged and passed on GitHub (F8.1); a built-wheel check is implemented and verified locally on Windows, and a `wheel` CI job is configured, but GitHub Actions has not yet run it (F8.2). The Docker image work is not started |
 | 4 | Hallucination, semantic and security checks, PII redaction, clustering, human review, replay, optional judge | Planned, not started |
 | 5 | Cost forecasting, tracing, history, audit, Slack alerts, release-readiness score | Planned, not started |
 | 6 | Full CLI, versioned API with authentication, dashboard | Planned. The CLI has `db upgrade`, `run`, `compare` and `demo`; the API has only `/health`; there is no dashboard |
