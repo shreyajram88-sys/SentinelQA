@@ -56,6 +56,14 @@ def test_only_python_3_13_is_supported() -> None:
     assert project["requires-python"] == ">=3.13,<3.14"
 
 
+def test_the_build_backend_is_pinned_exactly_and_needs_no_wheel_package() -> None:
+    build = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["build-system"]
+    requirements = [Requirement(line) for line in build["requires"]]
+    assert [canonicalize_name(r.name) for r in requirements] == ["setuptools"]
+    assert [str(r.specifier) for r in requirements][0].startswith("==")
+    assert build["build-backend"] == "setuptools.build_meta"
+
+
 def workflow_jobs() -> list[tuple[str, str, list[dict[str, Any]]]]:
     """Every job of every workflow as (file, job, steps). Skips the test if PyYAML is missing."""
     yaml = pytest.importorskip("yaml")
