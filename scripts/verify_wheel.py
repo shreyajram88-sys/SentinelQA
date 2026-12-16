@@ -5,7 +5,11 @@ built from a staged copy of the sources, installed (not editable) with the pinne
 and then every check runs with `python -I` from an empty scratch directory. Standard library
 only. Everything it creates lives in a scratch directory that is removed at the end.
 
-Usage: python scripts/verify_wheel.py [--wheel FILE] [--keep]
+Usage: python scripts/verify_wheel.py [--wheel FILE] [--installed-tests] [--keep]
+
+With --installed-tests the repository's own test suite also runs against the installed wheel, from
+a copy of the tests and fixtures that has no `src/` directory, so a test can only import the
+installed package.
 
 The demonstration reads its fixtures (datasets, prompts, suites) from the checkout through
 `--root`, because they are not part of the wheel.
@@ -40,8 +44,58 @@ CORE_TABLES = {
 # Settings that must not leak from the caller's environment into the checks.
 SETTING_PREFIXES = (
     "APP_ENV", "DATABASE_", "LOG_", "API_TIMEOUT", "MAX_", "EVALUATION_", "COST_", "PROVIDER",
-    "REQUESTS_PER", "RETRY_", "CACHE_", "GROQ_", "STORE_RESPONSE", "PYTHON", "VIRTUAL_ENV", "PIP_",
+    "REQUESTS_PER", "SENTINELQA_", "RETRY_", "CACHE_", "GROQ_", "STORE_RESPONSE", "PYTHON",
+    "VIRTUAL_ENV", "PIP_",
 )  # fmt: skip
+
+# Tests that read the repository itself (workflows, pyproject, sources) and so cannot run from a
+# copy without it, plus the test that starts this script.
+REPOSITORY_TESTS = (
+    "tests/unit/test_dependency_constraints.py",
+    "tests/unit/test_evaluation_workflow.py",
+    "tests/unit/test_version_consistency.py",
+    "tests/integration/test_installed_wheel.py",
+)
+# Fixtures and helpers the remaining tests read relative to the repository root.
+TEST_FILES = ("tests", "datasets", "prompts", "suites", "scripts")
+ISOLATION_SUMMARY = "installed-distribution isolation:"
+
+# Written next to the copied tests. It fails the whole session unless every sentinelqa module comes
+# from the one site-packages folder that holds the installed wheel.
+ISOLATION_CONFTEST = f"""
+import sys
+import sysconfig
+from pathlib import Path
+
+PURELIB = Path(sysconfig.get_paths()["purelib"]).resolve()
+
+
+def pytest_sessionstart(session):
+    import sentinelqa
+
+    shadows = [
+        entry for entry in sys.path
+        if entry and (Path(entry) / "sentinelqa").exists() and Path(entry).resolve() != PURELIB
+    ]
+    assert not shadows, f"sentinelqa can be found outside site-packages: {{shadows}}"
+    assert Path(sentinelqa.__file__).resolve().is_relative_to(PURELIB), sentinelqa.__file__
+
+
+def pytest_sessionfinish(session):
+    modules = {{
+        name: module.__file__
+        for name, module in list(sys.modules.items())
+        if name.split(".")[0] == "sentinelqa" and getattr(module, "__file__", None)
+    }}
+    stray = [
+        name for name, path in modules.items()
+        if not Path(path).resolve().is_relative_to(PURELIB)
+    ]
+    assert modules and not stray, f"sentinelqa modules outside site-packages: {{stray}}"
+    terminal = session.config.pluginmanager.get_plugin("terminalreporter")
+    terminal.ensure_newline()
+    terminal.write_line("{ISOLATION_SUMMARY} " + str(len(modules)) + " modules under site-packages")
+"""
 
 # Runs inside the installed environment and prints what the installed package looks like.
 PROBE = """
@@ -284,7 +338,53 @@ def check_failures(python: Path, run_dir: Path, env: dict[str, str]) -> str:
     return f"{len(cases)} failures end with exit 3 and a clear message; the database is intact"
 
 
-def run_checks(wheel: Path, scratch: Path, report: Callable[[str, bool, str], None]) -> bool:
+def check_installed_tests(python: Path, scratch: Path, env: dict[str, str]) -> str:
+    """Run the repository's tests against the installed wheel, from a copy without src/."""
+    require_ok(
+        run(
+            [
+                python,
+                "-m",
+                "pip",
+                "install",
+                "--no-input",
+                "--disable-pip-version-check",
+                "-c",
+                ROOT / "constraints.txt",
+                "pytest",
+                "httpx",
+            ],
+            scratch,
+            env,
+        ),  # fmt: skip
+        "installing the test tools",
+    )
+    copy = scratch / "installed-tests"
+    copy.mkdir()
+    for name in TEST_FILES:
+        shutil.copytree(
+            ROOT / name, copy / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
+        )
+    require(not (copy / "src").exists(), "the test copy contains src/")
+    (copy / "conftest.py").write_text(ISOLATION_CONFTEST, "utf-8")
+    command: list[str | Path] = [python, "-I", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+    command += ["-o", "addopts=", "--continue-on-collection-errors"]
+    command += [f"--ignore={name}" for name in REPOSITORY_TESTS]
+    done = run(command, copy, env, timeout=1800)
+    tail = "\n".join(done.stdout.splitlines()[-15:])
+    require(done.returncode == 0, f"the tests failed against the installed wheel:\n{tail}")
+    require(ISOLATION_SUMMARY in done.stdout, "the isolation guard did not report")
+    summary = [line for line in done.stdout.splitlines() if " passed" in line]
+    isolation = [line for line in done.stdout.splitlines() if ISOLATION_SUMMARY in line]
+    return f"{summary[-1].strip(' =')}; {isolation[-1]}"
+
+
+def run_checks(
+    wheel: Path,
+    scratch: Path,
+    report: Callable[[str, bool, str], None],
+    installed_tests: bool = False,
+) -> bool:
     environment, run_dir = scratch / "venv", scratch / "run"
     run_dir.mkdir()
     venv.EnvBuilder(with_pip=True, clear=True).create(environment)
@@ -308,6 +408,8 @@ def run_checks(wheel: Path, scratch: Path, report: Callable[[str, bool, str], No
         ("offline evaluation", lambda: check_evaluation(python, run_dir, env)),
         ("failure handling", lambda: check_failures(python, run_dir, env)),
     ]
+    if installed_tests:
+        steps.append(("installed test suite", lambda: check_installed_tests(python, scratch, env)))
     passed = True
     for name, step in steps:
         try:
@@ -321,6 +423,9 @@ def run_checks(wheel: Path, scratch: Path, report: Callable[[str, bool, str], No
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--wheel", type=Path, help="verify this wheel instead of building one")
+    parser.add_argument(
+        "--installed-tests", action="store_true", help="also run the repository tests on the wheel"
+    )
     parser.add_argument("--keep", action="store_true", help="keep the scratch directory")
     arguments = parser.parse_args(argv)
 
@@ -335,7 +440,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         require(not scratch.is_relative_to(ROOT), "the scratch directory is inside the checkout")
         wheel = arguments.wheel.resolve() if arguments.wheel else build_wheel(scratch)
         report("wheel", True, wheel.name)
-        run_checks(wheel, scratch, report)
+        run_checks(wheel, scratch, report, arguments.installed_tests)
     except Failure as failure:
         report("setup", False, str(failure))
     finally:
