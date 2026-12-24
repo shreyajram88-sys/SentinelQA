@@ -70,6 +70,8 @@ class OllamaProvider:
                 "model": model,
                 "messages": [message.model_dump() for message in request.messages],
                 "stream": False,
+                # On by default for models that can think; it would use up `num_predict`.
+                "think": False,
                 "options": options,
             },
         )

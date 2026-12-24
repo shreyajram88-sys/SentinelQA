@@ -42,7 +42,7 @@
 | Slack notifications | Planned, Phase 5 |
 | CLI, API and dashboard execution | Partial: CLI and the pull request gate; the API is a health check; the dashboard is planned for Phase 6 |
 | Cost, latency and token metrics | Implemented; cost needs configured prices. Gates on them are optional |
-| Multi-provider-ready architecture | Implemented (mock, Groq and local Ollama models). The Groq and Ollama adapters are tested only against simulated services |
+| Multi-provider-ready architecture | Implemented (mock, Groq and local Ollama models). The automated tests use simulated services, and only the Ollama adapter has also been run by hand on a real model |
 | Release-readiness score | Planned, Phase 5 |
 
 The full feature list is in [requirements](requirements.md).

@@ -107,3 +107,18 @@ def test_an_unreadable_file_is_an_error(
 def test_exporting_an_unknown_baseline_writes_nothing(tmp_path: Path) -> None:
     assert main(["baseline", "export", "nope", "--output", "b.json"]) == 3
     assert not (tmp_path / "b.json").exists()
+
+
+def test_saving_a_mostly_failing_baseline_warns(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["init"]) == 0
+    assert main(["run", *INPUTS, *PROMPT, "--set-baseline", "good"]) == 0
+    assert "warning" not in capsys.readouterr().err
+    dataset = tmp_path / "evals" / "dataset.json"
+    document = json.loads(dataset.read_text("utf-8"))
+    for case in document["cases"]:
+        case["expected"] = "something else"
+    dataset.write_text(json.dumps(document), "utf-8")
+    assert main(["run", *INPUTS, *PROMPT, "--set-baseline", "bad"]) == 0
+    assert "warning: only 0.0% of the cases passed" in capsys.readouterr().err

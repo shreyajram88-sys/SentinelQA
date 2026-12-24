@@ -330,8 +330,8 @@ To use a newer prompt as the baseline only if it passes, combine the options:
 - There is no command to list, show or delete runs, baselines, datasets or prompts, and none to
   export a run that is not a baseline. `compare` needs a run id that you noted from the `run` output or the report.
 - `compare` re-evaluates under the policy recorded with the run, not under the current suite file.
-- Only the mock, Groq and Ollama providers exist. The Groq and Ollama adapters have been tested
-  only against simulated services.
+- Only the mock, Groq and Ollama providers exist. The automated tests use
+  simulated services; only the Ollama adapter has also been run by hand on a real model.
 - The HTML report is intended for human readers and the JSON report for programmatic use.
   Although the JSON report has a schema version, backward compatibility of its fields and
   semantics is not currently guaranteed.
