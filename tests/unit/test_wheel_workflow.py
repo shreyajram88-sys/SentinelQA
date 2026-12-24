@@ -10,7 +10,8 @@ yaml = pytest.importorskip("yaml")
 ROOT = Path(__file__).resolve().parents[2]
 TEXT = (ROOT / ".github" / "workflows" / "tests.yml").read_text("utf-8")
 WORKFLOW: dict[Any, Any] = yaml.safe_load(TEXT)
-TRIGGERS: dict[str, Any] = WORKFLOW.get("on", WORKFLOW.get(True))  # YAML 1.1 reads `on` as True
+# YAML 1.1 reads `on` as True.
+TRIGGERS: dict[str, Any] = WORKFLOW["on"] if "on" in WORKFLOW else WORKFLOW[True]
 
 
 def wheel_steps() -> list[dict[str, Any]]:

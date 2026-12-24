@@ -339,7 +339,7 @@ def database_state(path: Path) -> tuple[str, set[str], str]:
 def check_migrations(python: Path, run_dir: Path, env: dict[str, str]) -> str:
     database = run_dir / "migrated.db"
     local = {**env, "DATABASE_URL": f"sqlite:///{database.as_posix()}"}
-    command = [python, "-I", "-m", "sentinelqa", "db", "upgrade"]
+    command: list[str | Path] = [python, "-I", "-m", "sentinelqa", "db", "upgrade"]
     for attempt in ("first", "second"):
         text = require_ok(run(command, run_dir, local), f"db upgrade ({attempt} run)")
         require("up to date" in text, f"unexpected output: {text}")
@@ -353,7 +353,17 @@ def check_migrations(python: Path, run_dir: Path, env: dict[str, str]) -> str:
 
 def check_evaluation(python: Path, run_dir: Path, env: dict[str, str]) -> str:
     reports = run_dir / "demo-reports"
-    command = [python, "-I", "-m", "sentinelqa", "demo", "--root", ROOT, "--report-dir", reports]
+    command: list[str | Path] = [
+        python,
+        "-I",
+        "-m",
+        "sentinelqa",
+        "demo",
+        "--root",
+        ROOT,
+        "--report-dir",
+        reports,
+    ]
     text = require_ok(run(command, run_dir, env), "demo")
     require("Demo succeeded" in text, f"unexpected demo output:\n{text}")
     documents = [json.loads(path.read_text("utf-8")) for path in sorted(reports.glob("*.json"))]
