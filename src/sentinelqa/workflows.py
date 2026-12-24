@@ -1,5 +1,6 @@
 """File-to-report workflows used by the CLI. Business rules stay in the services."""
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -7,9 +8,9 @@ from pathlib import Path
 from sentinelqa.bootstrap import Services, build_services
 from sentinelqa.core.config import Settings
 from sentinelqa.core.exceptions import ConflictError, ReportError, ReportRecoveryError
-from sentinelqa.domain.evaluation import Comparison, RunMetrics
+from sentinelqa.domain.evaluation import Baseline, Comparison, RunMetrics
 from sentinelqa.domain.runs import RunRecord, Verdict
-from sentinelqa.loading import load_dataset, load_prompt, load_suite
+from sentinelqa.loading import load_baseline, load_dataset, load_prompt, load_suite
 from sentinelqa.providers.factory import build_provider
 from sentinelqa.providers.mock_behaviours import build_mock
 from sentinelqa.reporting.files import write_atomically
@@ -67,6 +68,19 @@ def evaluate(
     return services.evaluation.run(
         data, template, loaded, model, workers=settings.max_concurrent_requests
     )
+
+
+def export_baseline(services: Services, name: str, path: Path, *, replace: bool = False) -> None:
+    """Write the baseline as one JSON file: dataset, prompt and scores, never model answers."""
+    if path.exists() and not replace:
+        raise ConflictError(f"already exists: {path} (use --replace)")
+    file = services.evaluation.export_baseline(name)
+    text = json.dumps(file.model_dump(mode="json"), indent=2, sort_keys=True, ensure_ascii=False)
+    write_atomically({path: text + "\n"})
+
+
+def import_baseline(services: Services, path: Path, *, replace: bool = False) -> Baseline:
+    return services.evaluation.import_baseline(load_baseline(path), replace=replace)
 
 
 def write_reports(

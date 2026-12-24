@@ -2,6 +2,7 @@
 
 import hashlib
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from sentinelqa.core.exceptions import ConflictError
@@ -15,6 +16,16 @@ _TRANSITIONS: dict[RunStatus, frozenset[RunStatus]] = {
     RunStatus.COMPLETED: frozenset(),
     RunStatus.FAILED: frozenset(),
 }
+
+
+def without_content(result: CaseResult) -> CaseResult:
+    """Drop the response text and any score detail that may quote it."""
+    return result.model_copy(
+        update={
+            "generation": result.generation.model_copy(update={"text": ""}),
+            "scores": tuple(s.model_copy(update={"detail": None}) for s in result.scores),
+        }
+    )
 
 
 class RunService:
@@ -51,16 +62,15 @@ class RunService:
             digest = hashlib.sha256(result.generation.text.encode("utf-8")).hexdigest()
             result = result.model_copy(update={"output_sha256": digest})
         if not self._store_content:
-            result = result.model_copy(
-                update={
-                    "generation": result.generation.model_copy(update={"text": ""}),
-                    "scores": tuple(s.model_copy(update={"detail": None}) for s in result.scores),
-                }
-            )
+            result = without_content(result)
         self._runs.add_case_result(run_id, result)
 
     def set_metrics(self, run_id: str, metrics: RunMetrics) -> None:
         self._runs.set_metrics(run_id, metrics.model_dump(mode="json"))
+
+    def add_completed(self, run: RunRecord, results: Sequence[CaseResult]) -> None:
+        """Store a finished run from elsewhere, all or nothing. Repeating it changes nothing."""
+        self._runs.add_completed(run, results)
 
     def results(self, run_id: str) -> list[CaseResult]:
         return self._runs.case_results(run_id)

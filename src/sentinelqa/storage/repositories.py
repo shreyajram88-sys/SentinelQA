@@ -1,5 +1,6 @@
 """SQLAlchemy implementations of the service-layer repository ports."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -98,28 +99,47 @@ class SqlRunRepository:
         self._engine = engine
 
     def add(self, run: RunRecord) -> None:
-        config = run.config
         with Session(self._engine) as session:
-            dataset = _find_version(
-                session, DatasetVersionRow, config.dataset_name, config.dataset_hash
-            )
-            prompt = _find_version(
-                session, PromptVersionRow, config.prompt_name, config.prompt_hash
-            )
-            if dataset is None or prompt is None:
-                raise NotFoundError("run refers to an unregistered dataset or prompt version")
-            session.add(
-                EvaluationRunRow(
-                    id=run.run_id,
-                    dataset_version_id=dataset.id,
-                    prompt_version_id=prompt.id,
-                    config=config.model_dump(mode="json"),
-                    status=run.status.value,
-                    created_at=run.created_at,
-                    completed_at=run.completed_at,
-                )
-            )
+            self._insert(session, run)
             session.commit()
+
+    def add_completed(self, run: RunRecord, results: Sequence[CaseResult]) -> None:
+        with Session(self._engine) as session:
+            if session.get(EvaluationRunRow, run.run_id) is None:
+                self._insert(session, run)
+                session.flush()  # the case results refer to the run
+                session.add_all(
+                    CaseResultRow(
+                        run_id=run.run_id, case_id=r.case_id, payload=r.model_dump(mode="json")
+                    )
+                    for r in results
+                )
+                session.commit()
+                return
+        if self.get(run.run_id) != run:
+            raise ConflictError(f"a different run is already stored as {run.run_id}")
+
+    @staticmethod
+    def _insert(session: Session, run: RunRecord) -> None:
+        config = run.config
+        dataset = _find_version(
+            session, DatasetVersionRow, config.dataset_name, config.dataset_hash
+        )
+        prompt = _find_version(session, PromptVersionRow, config.prompt_name, config.prompt_hash)
+        if dataset is None or prompt is None:
+            raise NotFoundError("run refers to an unregistered dataset or prompt version")
+        session.add(
+            EvaluationRunRow(
+                id=run.run_id,
+                dataset_version_id=dataset.id,
+                prompt_version_id=prompt.id,
+                config=config.model_dump(mode="json"),
+                status=run.status.value,
+                created_at=run.created_at,
+                completed_at=run.completed_at,
+                metrics=run.model_dump(mode="json")["metrics"],
+            )
+        )
 
     def get(self, run_id: str) -> RunRecord:
         with Session(self._engine) as session:

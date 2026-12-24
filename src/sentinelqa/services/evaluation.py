@@ -4,8 +4,9 @@ from contextlib import closing
 
 from pydantic import ValidationError
 
-from sentinelqa.core.exceptions import ConflictError
+from sentinelqa.core.exceptions import ConflictError, NotFoundError
 from sentinelqa.core.git import current_commit
+from sentinelqa.domain.baseline_file import BaselineFile
 from sentinelqa.domain.datasets import DatasetVersion
 from sentinelqa.domain.evaluation import (
     Baseline,
@@ -24,7 +25,7 @@ from sentinelqa.engine.scoring import compute_metrics
 from sentinelqa.providers.base import LLMProvider
 from sentinelqa.services.catalog import CatalogService
 from sentinelqa.services.ports import ComparisonRepository
-from sentinelqa.services.runs import RunService
+from sentinelqa.services.runs import RunService, without_content
 
 _PARAMETERS = {"temperature", "max_tokens"}
 
@@ -114,6 +115,30 @@ class EvaluationService:
 
     def baseline(self, name: str) -> Baseline:
         return self._comparisons.get_baseline(name)
+
+    def export_baseline(self, name: str) -> BaselineFile:
+        run = self._runs.get(self._comparisons.get_baseline(name).run_id)
+        return BaselineFile(
+            name=name,
+            dataset=self._dataset(run),
+            prompt=self._catalog.prompt(run.config.prompt_name, run.config.prompt_hash),
+            run=run,
+            results=tuple(without_content(result) for result in self._runs.results(run.run_id)),
+        ).sealed()
+
+    def import_baseline(self, file: BaselineFile, *, replace: bool = False) -> Baseline:
+        """Store the file's run and point the baseline name at it."""
+        try:
+            current = self._comparisons.get_baseline(file.name)
+        except NotFoundError:
+            pass
+        else:
+            if current.run_id != file.run.run_id and not replace:
+                raise ConflictError(f"baseline already exists: {file.name} (use --replace)")
+        self._catalog.register_dataset(file.dataset)
+        self._catalog.register_prompt(file.prompt)
+        self._runs.add_completed(file.run, file.results)
+        return self.set_baseline(file.name, file.run.run_id, replace=True)
 
     def compare(self, run_id: str, baseline_name: str) -> Comparison:
         """Compare under the candidate run's recorded policy and persist the outcome."""

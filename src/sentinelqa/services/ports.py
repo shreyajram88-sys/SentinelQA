@@ -1,5 +1,6 @@
 """Persistence interfaces the services depend on."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, Protocol
 
@@ -18,6 +19,7 @@ class CatalogRepository(Protocol):
 
 class RunRepository(Protocol):
     def add(self, run: RunRecord) -> None: ...
+    def add_completed(self, run: RunRecord, results: Sequence[CaseResult]) -> None: ...
     def get(self, run_id: str) -> RunRecord: ...
     def set_status(
         self, run_id: str, status: RunStatus, completed_at: datetime | None = None
