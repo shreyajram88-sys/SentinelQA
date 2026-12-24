@@ -8,6 +8,7 @@ from sentinelqa.core.exceptions import ProviderConfigurationError
 from sentinelqa.providers.base import LLMProvider
 from sentinelqa.providers.groq_provider import GroqProvider
 from sentinelqa.providers.mock_provider import MockProvider
+from sentinelqa.providers.ollama_provider import OllamaProvider
 from sentinelqa.providers.resilient import ResilientProvider
 
 
@@ -23,6 +24,8 @@ def build_provider(
     elif name == "groq":
         inner = GroqProvider(settings)
         prices = PriceTable.from_settings(settings)
+    elif name == "ollama":
+        inner = OllamaProvider(settings)
     else:
         raise ProviderConfigurationError(f"unknown provider: {name}")
     budget = None

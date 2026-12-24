@@ -23,12 +23,15 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     groq_model: str | None = None
     api_timeout_seconds: float = 30.0
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str | None = None
+    ollama_timeout_seconds: float = 300.0  # the first call also loads the model
     max_retries: int = 2
     max_concurrent_requests: int = 4
     evaluation_token_budget: int = 20_000
     max_evaluation_requests: int = 100
     cost_protection_enabled: bool = True
-    provider: Literal["mock", "groq"] = "mock"
+    provider: Literal["mock", "groq", "ollama"] = "mock"
     requests_per_minute: int | None = Field(default=None, ge=1)
     retry_backoff_seconds: float = Field(default=1.0, ge=0)
     retry_max_backoff_seconds: float = Field(default=30.0, ge=0)
@@ -54,7 +57,9 @@ class Settings(BaseSettings):
             raise ValueError("log_level must be a standard Python logging level")
         return normalized
 
-    @field_validator("api_timeout_seconds", "database_pool_timeout_seconds")
+    @field_validator(
+        "api_timeout_seconds", "ollama_timeout_seconds", "database_pool_timeout_seconds"
+    )
     @classmethod
     def positive_timeouts(cls, value: float) -> float:
         if value <= 0:
