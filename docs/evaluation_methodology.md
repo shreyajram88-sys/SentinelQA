@@ -220,17 +220,17 @@ entries per list; the JSON report keeps them all.
 ## Compatibility and rollback
 
 - Current code reads comparisons stored by earlier versions.
-- New policy keys and measurement results are saved only when used. Commit `e04d5f8` rejects
+- New policy keys and measurement results are saved only when used. Commit `6d7797c` rejects
   them, so after rolling back to it, runs and comparisons that use them cannot be read or
   compared. With default settings it can still read what current code writes.
-- The same two runs can get a different verdict than under `e04d5f8`: category declines,
+- The same two runs can get a different verdict than under `6d7797c`: category declines,
   loose tolerances with unevaluated cases, improvements beside a decline, and evaluators or
   categories that no longer meet alpha / 2. Some PASS results become INCONCLUSIVE (exit 2),
   some IMPROVEMENT results PASS, and some category or evaluator regressions INCONCLUSIVE.
 - `adjusted_p_value` of evaluators and categories includes the alpha split, so it is larger than
-  in records written by `e04d5f8`. The field names and `schema_version` are unchanged.
+  in records written by `6d7797c`. The field names and `schema_version` are unchanged.
 - Suites with quoted numbers or booleans used as numbers are now rejected (exit 3).
-- Commit `57b3b09` cannot read comparisons written by current code: it rejects the added
+- Commit `6f08b4c` cannot read comparisons written by current code: it rejects the added
   `analysis` field. After rolling back to it, newer comparison records are unreadable.
 - Recomputing a stored pair of runs can give a different verdict than the one recorded then,
   because the classification rules changed. Stored records keep their original verdict.

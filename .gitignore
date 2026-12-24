@@ -12,7 +12,6 @@ __pycache__/
 dist/
 build/
 .pytest_cache/
-.cache/
 .ruff_cache/
 .coverage
 htmlcov/
