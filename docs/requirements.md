@@ -9,7 +9,7 @@ SentinelQA evaluates versions of prompts and LLM-powered applications against ve
 ## Status
 
 **Implemented**: works in the current code. **Partial**: part of the item works; the gap is named.
-**Not started**: nothing usable exists yet, though a package may hold an empty placeholder.
+**Not started**: nothing exists yet.
 
 ### P0 — core features
 

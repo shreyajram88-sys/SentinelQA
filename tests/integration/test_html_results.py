@@ -328,7 +328,7 @@ def test_the_old_baseline_table_is_gone_and_the_note_matches(services: Any) -> N
     assert report["method_note"] == note
     assert note in page.text["method"]
     source = open(results.__file__, encoding="utf-8").read()
-    for forbidden in ("engine.", "scipy", "compare(", "sum("):
+    for forbidden in ("engine.", "numpy", "compare(", "sum("):
         assert forbidden not in source
 
 

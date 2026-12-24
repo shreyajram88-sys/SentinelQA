@@ -19,6 +19,8 @@ from sentinelqa.domain.statistics import (
 )
 from sentinelqa.engine.pairing import match_cases, paired_measurements, paired_outcomes
 from sentinelqa.engine.statistics import (
+    _wilson,
+    bootstrap_median_ratio,
     bootstrap_paired,
     compare_binary,
     holm_adjust,
@@ -405,3 +407,66 @@ def test_holm_known_values(raw: list[float], adjusted: list[float]) -> None:
 def test_holm_rejects_invalid_values(bad: object) -> None:
     with pytest.raises(ValueError):
         holm_adjust([0.5, bad])  # type: ignore[list-item]
+
+
+# --- Reference values recorded from SciPy 1.18.1 ----------------------------
+# binomtest and bootstrap(method="percentile", batch=500, random_state=seed) gave these numbers
+# before the project stopped using SciPy. A change in them can change verdicts.
+
+OLD = [120.0, 95.5, 210.25, 180.0, 99.0, 143.75, 160.0, 88.5, 134.0, 205.5, 171.0, 110.25]
+NEW = [131.0, 97.0, 260.5, 175.5, 120.0, 150.25, 190.0, 86.0, 149.5, 240.0, 169.0, 128.75]
+
+
+def near(low: float, high: float) -> object:
+    return pytest.approx((low, high), rel=1e-12, abs=1e-12)
+
+
+@pytest.mark.parametrize(
+    ("lost", "gained", "p"),
+    [
+        (1, 8, 0.0390625),
+        (10, 25, 0.016673847800120715),
+        (300, 380, 0.0024248687076999045),
+        (1200, 1000, 2.1817026407914546e-05),
+    ],
+)
+def test_mcnemar_matches_scipy(lost: int, gained: int, p: float) -> None:
+    assert mcnemar_exact(lost, gained) == pytest.approx(p, rel=1e-10)
+
+
+@pytest.mark.parametrize(
+    ("successes", "n", "confidence", "low", "high"),
+    [
+        (0, 16, 0.95, 0.0, 0.1936076805344365),
+        (16, 16, 0.95, 0.8063923194655637, 1.0),
+        (3, 10, 0.95, 0.10779126740630102, 0.6032218525388546),
+        (81, 263, 0.95, 0.2552885198782742, 0.36620957698280004),
+        (250, 1000, 0.99, 0.21645462945665608, 0.28684095299504736),
+    ],
+)
+def test_wilson_matches_scipy(
+    successes: int, n: int, confidence: float, low: float, high: float
+) -> None:
+    assert _wilson(successes, n, confidence) == near(low, high)
+
+
+def test_bootstrap_difference_and_relative_intervals_match_scipy() -> None:
+    found = bootstrap_paired(OLD, NEW)
+    assert found.difference_interval and found.relative_interval
+    difference, relative = found.difference_interval, found.relative_interval
+    assert (difference.low, difference.high) == near(6.125, 24.520833333333332)
+    assert (relative.low, relative.high) == near(0.044834723143989716, 0.1595072661470148)
+
+
+def test_bootstrap_with_a_partial_last_batch_matches_scipy() -> None:
+    found = bootstrap_paired(OLD, NEW, confidence=0.9, resamples=1234, seed=7)
+    assert found.difference_interval and found.relative_interval
+    difference, relative = found.difference_interval, found.relative_interval
+    assert (difference.low, difference.high) == near(8.115624999999998, 23.041666666666668)
+    assert (relative.low, relative.high) == near(0.059516608817654346, 0.15105626430758415)
+
+
+def test_bootstrap_median_ratio_matches_scipy() -> None:
+    ratio, interval = bootstrap_median_ratio(OLD, NEW)
+    assert ratio == pytest.approx(0.1036691542288557)
+    assert (interval.low, interval.high) == near(0.0020054499249870794, 0.177691605839416)

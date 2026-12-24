@@ -1,6 +1,0 @@
-# Optional integrations. Install only when the corresponding feature is selected.
-streamlit>=1.40,<2
-plotly>=5.24,<7
-sentence-transformers>=3,<6
-# DeepEval is an optional integration and is not the evaluation engine foundation.
-deepeval>=2,<4

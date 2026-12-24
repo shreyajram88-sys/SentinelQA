@@ -235,7 +235,7 @@ def test_an_unknown_cause_is_shown_as_it_is() -> None:
 
 def test_the_builder_cannot_compute_statistics() -> None:
     source = open(module.__file__, encoding="utf-8").read()
-    for forbidden in ("engine.statistics", "engine.pairing", "scipy", "compare("):
+    for forbidden in ("engine.statistics", "engine.pairing", "numpy", "compare("):
         assert forbidden not in source
 
 

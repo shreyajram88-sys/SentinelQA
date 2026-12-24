@@ -3,7 +3,7 @@
 ## Layers
 
 ```
-entry points   api/  cli/  dashboard/ (planned)
+entry points   api/  cli/
                         |
 workflows        workflows.py, loading.py
                         |
@@ -35,8 +35,9 @@ place that wires services to concrete storage.
 | `storage/` | SQLAlchemy models, repositories, Alembic migrations |
 | `api/` | Liveness route only |
 | `cli/` | `db upgrade`, `run`, `compare`, `demo` |
-| `evaluation/`, `security/`, `human_review/`, `observability/`, `alerts/`, `dashboard/` | Placeholders only: modules with no implementation, for planned features |
-| `engine/failure_clusterer.py`, `hallucination_detector.py`, `semantic_evaluator.py`, `security_evaluator.py` | Placeholders for planned features |
+
+Planned features have no package or module until they are implemented; see the
+[roadmap](development_roadmap.md).
 
 ## Versioning and reproducibility
 
