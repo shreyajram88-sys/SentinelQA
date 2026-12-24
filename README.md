@@ -6,7 +6,7 @@
 
 ![SentinelQA report with a REGRESSION verdict: the pass rate fell from 100% to 31.2%, with 11 newly failing cases](docs/sample_report/regression.png)
 
-*From the built-in demo, which uses a scripted model. See the [case study](docs/case_study.md) for this result and for a run on a real local model.*
+*From the built-in demo, which uses a scripted model. See the [case study](docs/case_study.md) for this result and for runs on two real local models.*
 
 - **Evidence, not a feeling.** Each question is compared with itself across the two versions, using an exact McNemar test and confidence intervals. If the evidence is too thin, it says so.
 - **Free and offline by default.** The demo and the tests need no API key. Real models can run locally with Ollama, or through Groq.
@@ -104,7 +104,7 @@ By default it uses the offline mock, a scripted keyword classifier that suits th
 - `OLLAMA_TIMEOUT_SECONDS` is 300 by default, because the first call also loads the model.
 - Real models vary between runs. Compare a prompt with itself first to see how much.
 - Thinking is turned off for models that support it, because it would use up a short answer limit.
-- Choose a model that can do the task. `llama3.2:1b` could not do the bundled example: see the [case study](docs/case_study.md).
+- Choose a model that can do the task. On the bundled example `qwen3.5:4b` answered all 16 cases correctly and `llama3.2:1b` only 2: see the [case study](docs/case_study.md).
 
 ## Groq provider and cost limits
 
@@ -124,8 +124,8 @@ Cost is reported only if you supply prices.
 - Checks are deterministic: no LLM judge, hallucination, semantic or security checks, and no PII redaction.
 - No dashboard, and the API offers only a health check.
 - The demo uses a scripted mock, not a language model.
-- The Groq adapter is tested only against a fake client. The Ollama adapter has been run by hand on one small local model; the automated tests use a simulated server.
-- No regression has been caught on a real model yet: the one tried was too weak for the task (see the [case study](docs/case_study.md)).
+- The Groq adapter is tested only against a fake client. The Ollama adapter has been run by hand on two local models; the automated tests use a simulated server.
+- No regression has been statistically confirmed on a real model yet. A real drop from 16 to 13 correct answers was flagged as INCONCLUSIVE, because 16 cases are too few to prove it (see the [case study](docs/case_study.md)).
 - The Docker image is built and smoke-tested on GitHub Actions only; it is not published or deployed anywhere. The `tests` workflow, which has `test`, `wheel` and `docker` jobs, runs on pushes and pull requests, and the `evaluation-foundation` workflow runs on pull requests only, not after a merge. Its regression gate covers two prompts with the mock provider, so it says nothing about a real model. It was shown to pass and to fail on pull requests; see the [CI gate guide](docs/ci_gates.md).
 - The Docker image is the API server. It has no datasets, prompts or suites besides the example files inside the package.
 
@@ -133,7 +133,7 @@ Planned work is in the [roadmap](docs/development_roadmap.md) and the [requireme
 
 ## Documentation
 
-- [Case study](docs/case_study.md): what the tool found on a scripted and on a real model.
+- [Case study](docs/case_study.md): what the tool found on a scripted model and on two real ones.
 - [Quickstart](docs/quickstart.md): evaluate your own prompt step by step, with the mock provider and an isolated database.
 - [Command-line reference](docs/cli.md): every command and option, exit codes and where files go.
 - [Suite guide](docs/suites.md): evaluators, the policy and the mock behaviour.
