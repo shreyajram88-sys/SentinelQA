@@ -7,6 +7,9 @@
   sees it. This is pattern matching with known gaps: see the
   [methodology](evaluation_methodology.md#privacy).
 - Treat datasets, prompts, and model output as untrusted input, including prompt injection fixtures.
+  A small injection set measures how often a message can force a wrong label: see the
+  [case study](case_study.md#experiment-5-can-a-customer-message-trick-the-model). It is a
+  measurement, not a protection.
 - Restrict logs to operational metadata; avoid raw prompts, responses, and credentials by default.
 - Apply request, token, concurrency, and retry budgets to prevent runaway usage.
 - Review and update pinned dependency ranges through normal dependency maintenance before production use.

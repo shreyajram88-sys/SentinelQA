@@ -28,7 +28,7 @@
 | P0 HTML and JSON reports | Implemented |
 | P1 Hallucination detection | Planned, Phase 4 |
 | P1 Semantic regression detection | Planned, Phase 4 |
-| P1 Prompt injection and security tests | Planned, Phase 4 |
+| P1 Prompt injection and security tests | Partial: a 20-case label-forcing set, run by hand on one local model. No other attack types |
 | P1 Human-in-the-loop review | Planned, Phase 4 |
 | P1 Failure clustering | Planned, Phase 4 |
 | P1 Evaluation replay | Planned, Phase 4; run records hold the needed hashes and settings |
