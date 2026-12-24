@@ -11,8 +11,7 @@ With --installed-tests the repository's own test suite also runs against the ins
 a copy of the tests and fixtures that has no `src/` directory, so a test can only import the
 installed package.
 
-The demonstration reads its fixtures (datasets, prompts, suites) from the checkout through
-`--root`, because they are not part of the wheel.
+The demonstration and `init` use the example files inside the wheel, not the checkout.
 """
 
 import argparse
@@ -51,6 +50,10 @@ CORE_TABLES = {
 REQUIRED_MEMBERS = (
     "sentinelqa/py.typed",
     "sentinelqa/storage/migrations/script.py.mako",
+    "sentinelqa/examples/dataset.json",
+    "sentinelqa/examples/suite.json",
+    "sentinelqa/examples/prompt.json",
+    "sentinelqa/examples/degraded_prompt.json",
 )
 # Settings that must not leak from the caller's environment into the checks.
 SETTING_PREFIXES = (
@@ -64,6 +67,7 @@ SETTING_PREFIXES = (
 REPOSITORY_TESTS = (
     "tests/unit/test_dependency_constraints.py",
     "tests/unit/test_evaluation_workflow.py",
+    "tests/unit/test_packaging_entry.py",
     "tests/unit/test_version_consistency.py",
     "tests/unit/test_wheel_workflow.py",
     "tests/unit/test_docker_compose.py",
@@ -307,11 +311,16 @@ def check_isolation(info: dict[str, Any]) -> str:
 
 def check_cli(python: Path, run_dir: Path, env: dict[str, str]) -> str:
     text = require_ok(run([python, "-I", "-m", "sentinelqa", "--help"], run_dir, env), "--help")
-    commands = {"db", "run", "compare", "demo"}
+    commands = {"db", "init", "run", "compare", "gate", "demo"}
     require(all(word in text for word in commands), f"commands missing from --help:\n{text}")
     sub = require_ok(run([python, "-I", "-m", "sentinelqa", "run", "--help"], run_dir, env), "run")
     require("--dataset" in sub and "--baseline" in sub, "run --help is incomplete")
-    return "db, run, compare and demo are available"
+    script = python.parent / ("sentinelqa.exe" if os.name == "nt" else "sentinelqa")
+    installed = require_ok(run([script, "--help"], run_dir, env), "the sentinelqa command")
+    require(installed == text, "the sentinelqa command and python -m sentinelqa differ")
+    require_ok(run([script, "init", "starter"], run_dir, env), "init")
+    require((run_dir / "starter" / "evals" / "prompt.json").is_file(), "init wrote no prompt")
+    return "db, init, run, compare, gate and demo are available, also as `sentinelqa`"
 
 
 def expected_head() -> str:
@@ -359,8 +368,6 @@ def check_evaluation(python: Path, run_dir: Path, env: dict[str, str]) -> str:
         "-m",
         "sentinelqa",
         "demo",
-        "--root",
-        ROOT,
         "--report-dir",
         reports,
     ]

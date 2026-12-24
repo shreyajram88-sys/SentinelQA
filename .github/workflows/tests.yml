@@ -23,6 +23,13 @@ jobs:
       - run: python -m sentinelqa db upgrade
       - run: alembic check
       - run: pytest --cov --cov-report=term-missing
+      # The reusable action (action.yml), on an unchanged prompt, so it must pass.
+      - uses: ./
+        with:
+          base-ref: HEAD
+          prompt: prompts/customer_classifier/baseline.json
+          dataset: datasets/golden/customer_support.json
+          suite: suites/customer_support.json
 
   # Builds the wheel, installs it into a clean environment and runs the checks and the test suite
   # there (scripts/verify_wheel.py). Needs the package index; no secrets and no model calls.

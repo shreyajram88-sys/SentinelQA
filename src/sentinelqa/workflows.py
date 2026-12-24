@@ -6,7 +6,7 @@ from pathlib import Path
 
 from sentinelqa.bootstrap import Services, build_services
 from sentinelqa.core.config import Settings
-from sentinelqa.core.exceptions import ReportError, ReportRecoveryError
+from sentinelqa.core.exceptions import ConflictError, ReportError, ReportRecoveryError
 from sentinelqa.domain.evaluation import Comparison, RunMetrics
 from sentinelqa.domain.runs import RunRecord, Verdict
 from sentinelqa.loading import load_dataset, load_prompt, load_suite
@@ -18,6 +18,18 @@ from sentinelqa.reporting.json_report import build_report, render_json
 from sentinelqa.storage.database import create_database_engine, upgrade_database
 
 DEMO_BASELINE = "customer-support-demo"
+EXAMPLES = Path(__file__).parent / "examples"  # ships in the package; no checkout is needed
+STARTER_FILES = {name: f"evals/{name}" for name in ("dataset.json", "prompt.json", "suite.json")}
+
+
+def create_starter(directory: Path) -> list[Path]:
+    """Copy the example dataset, prompt and suite. Writes nothing if any of them exists."""
+    files = {directory / name: EXAMPLES / source for source, name in STARTER_FILES.items()}
+    existing = [str(path) for path in files if path.exists()]
+    if existing:
+        raise ConflictError(f"nothing was written, already exists: {', '.join(existing)}")
+    write_atomically({path: source.read_text("utf-8") for path, source in files.items()})
+    return list(files)
 
 
 def open_services(settings: Settings) -> Services:
@@ -105,37 +117,43 @@ class DemoResult:
 
 
 def run_demo(
-    root: Path,
+    root: Path | None,
     settings: Settings,
     report_directory: Path,
     announce: Callable[[str], None] = lambda _: None,
 ) -> DemoResult:
-    """Baseline run, an unchanged re-run, then a degraded prompt. Always uses the mock."""
-    files = {
-        "dataset": root / "datasets" / "golden" / "customer_support.json",
-        "suite": root / "suites" / "customer_support.json",
-    }
-    prompts = root / "prompts" / "customer_classifier"
+    """Baseline run, an unchanged re-run, then a degraded prompt. Always uses the mock.
+
+    Without `root` it reads the example files inside the package.
+    """
+    if root is None:
+        dataset, suite = EXAMPLES / "dataset.json", EXAMPLES / "suite.json"
+        good, degraded = EXAMPLES / "prompt.json", EXAMPLES / "degraded_prompt.json"
+    else:
+        dataset = root / "datasets" / "golden" / "customer_support.json"
+        suite = root / "suites" / "customer_support.json"
+        prompts = root / "prompts" / "customer_classifier"
+        good, degraded = prompts / "baseline.json", prompts / "degraded.json"
     services = open_services(settings)
     try:
 
-        def run(prompt: str) -> RunRecord:
+        def run(prompt: Path) -> RunRecord:
             return evaluate(
                 services,
                 settings,
-                dataset=files["dataset"],
-                prompt=prompts / prompt,
-                suite=files["suite"],
+                dataset=dataset,
+                prompt=prompt,
+                suite=suite,
                 provider="mock",
             )
 
         announce("Running the baseline prompt...")
-        baseline = run("baseline.json")
+        baseline = run(good)
         services.evaluation.set_baseline(DEMO_BASELINE, baseline.run_id, replace=True)
         steps = []
         for label, prompt in (
-            ("baseline prompt, run again", "baseline.json"),
-            ("degraded prompt", "degraded.json"),
+            ("baseline prompt, run again", good),
+            ("degraded prompt", degraded),
         ):
             announce(f"Running the {label}...")
             candidate = run(prompt)

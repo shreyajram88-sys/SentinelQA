@@ -36,6 +36,10 @@ class EvaluatorError(SentinelQAError):
     """
 
 
+class GateError(SentinelQAError):
+    """Raised when a prompt cannot be compared with a Git revision."""
+
+
 class ReportError(SentinelQAError):
     """A report could not be written. Verdicts already computed are unaffected."""
 

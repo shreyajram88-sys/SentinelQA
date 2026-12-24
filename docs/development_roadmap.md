@@ -9,7 +9,7 @@
 | 3, Stage F | Report sections, pull request regression gate, documentation cleanup, reproducible installation | Report sections and the gate are done; the gate passed and failed as expected on pull requests. Reproducible installation: dependency constraints are merged and passed on GitHub (F8.1); the built-wheel check (F8.2) and the Docker image build with its smoke test (F8.3) passed on GitHub |
 | 4 | Hallucination, semantic and security checks, PII redaction, clustering, human review, replay, optional judge | Planned, not started |
 | 5 | Cost forecasting, tracing, history, audit, Slack alerts, release-readiness score | Planned, not started |
-| 6 | Full CLI, versioned API with authentication, dashboard | Planned. The CLI has `db upgrade`, `run`, `compare` and `demo`; the API has only `/health`; there is no dashboard |
+| 6 | Full CLI, versioned API with authentication, dashboard | Planned. The CLI has `db upgrade`, `init`, `run`, `compare`, `gate` and `demo`; the API has only `/health`; there is no dashboard |
 | 7 | Hardening: end-to-end and security tests, dependency audit | Planned |
 | 8 | GitHub publication and CI quality gates | Partly done: the repository is published on GitHub, and the `tests` and `evaluation-foundation` workflows exist and have passed. Not done or not verified: deployment, branch protection, required-check configuration and release steps |
 | 9 | Deployment (needs owner approval) | Planned |

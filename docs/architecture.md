@@ -30,11 +30,12 @@ place that wires services to concrete storage.
 | `budgets/` | Request, token and cost budget; rate limiter; cost estimate |
 | `engine/` | Evaluators, runner, scoring, compatibility checks, threshold detector, pairing, statistics, measurement gates, drift detector |
 | `services/` | Catalog, run lifecycle, evaluation and baselines |
-| `loading.py`, `workflows.py` | Strict file loading; file-to-report workflows |
+| `loading.py`, `workflows.py`, `gate.py` | Strict file loading; file-to-report workflows; comparison with a Git revision |
+| `examples/` | The example dataset, suite and prompts used by `demo` and `init` |
 | `reporting/` | JSON report (with its `explanation` block) and the HTML report |
 | `storage/` | SQLAlchemy models, repositories, Alembic migrations |
 | `api/` | Liveness route only |
-| `cli/` | `db upgrade`, `run`, `compare`, `demo` |
+| `cli/` | `db upgrade`, `init`, `run`, `compare`, `gate`, `demo` |
 
 Planned features have no package or module until they are implemented; see the
 [roadmap](development_roadmap.md).

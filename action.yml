@@ -1,0 +1,51 @@
+name: SentinelQA gate
+description: Fail a pull request when a prompt change makes a statistically confirmed regression.
+inputs:
+  prompt:
+    description: Prompt file to check, compared with the same file at base-ref
+    required: true
+  dataset:
+    description: Dataset file
+    required: true
+  suite:
+    description: Suite file
+    required: true
+  base-ref:
+    description: Git revision to compare with. It must be in the clone (checkout with fetch-depth 0)
+    default: ${{ github.event.pull_request.base.sha }}
+  provider:
+    description: mock (offline) or groq (needs GROQ_API_KEY and GROQ_MODEL in the environment)
+    default: mock
+  report-dir:
+    description: Directory for the JSON and HTML reports
+    default: reports/gate
+runs:
+  using: composite
+  steps:
+    - id: python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+        update-environment: false # the caller's own Python stays the default
+    - name: Install SentinelQA in its own environment
+      shell: bash
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+      run: |
+        "$PYTHON" -m venv "$RUNNER_TEMP/sentinelqa"
+        "$RUNNER_TEMP/sentinelqa/bin/python" -m pip install --quiet --disable-pip-version-check \
+          -c "$GITHUB_ACTION_PATH/constraints.txt" "$GITHUB_ACTION_PATH"
+    # Inputs go through the environment, so that their text is never run as shell code.
+    - name: Compare the prompt with the base revision
+      shell: bash
+      env:
+        PROMPT: ${{ inputs.prompt }}
+        DATASET: ${{ inputs.dataset }}
+        SUITE: ${{ inputs.suite }}
+        BASE_REF: ${{ inputs.base-ref }}
+        GATE_PROVIDER: ${{ inputs.provider }}
+        REPORT_DIR: ${{ inputs.report-dir }}
+      run: |
+        "$RUNNER_TEMP/sentinelqa/bin/sentinelqa" gate --base-ref="$BASE_REF" --prompt="$PROMPT" \
+          --dataset="$DATASET" --suite="$SUITE" --provider="$GATE_PROVIDER" \
+          --report-dir="$REPORT_DIR" --summary="$GITHUB_STEP_SUMMARY"

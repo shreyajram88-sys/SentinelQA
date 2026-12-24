@@ -1,6 +1,6 @@
 # Command-line reference
 
-SentinelQA has four commands: `db upgrade`, `run`, `compare` and `demo`. This page describes what
+SentinelQA has six commands: `db upgrade`, `init`, `run`, `compare`, `gate` and `demo`. This page describes what
 each one does, its options and its exit codes. How verdicts are decided is in the
 [methodology](evaluation_methodology.md); this page does not repeat it.
 
@@ -10,10 +10,10 @@ each one does, its options and its exit codes. How verdicts are decided is in th
 .venv\Scripts\python.exe -m sentinelqa <command> [options]
 ```
 
-`python -m sentinelqa` is the only supported way to start the program. The package installs no
-console script, so there is no `sentinelqa` command on your PATH. (One hint that the program
-prints after a failed report reads `sentinelqa compare ...`: run it as `python -m sentinelqa
-compare ...`.) Set up the environment first: see [Windows setup](../README.md#windows-setup).
+Installing the package also creates a `sentinelqa` command in the environment's `Scripts` (or
+`bin`) folder. `sentinelqa <command>` and `python -m sentinelqa <command>` are the same. If you
+installed an earlier version, repeat `python -m pip install --no-deps -e .` to get the command. If
+Windows blocks `sentinelqa.exe`, use `python -m sentinelqa`. Set up the environment first: see [Windows setup](../README.md#windows-setup).
 
 Run every command from the project root. Relative paths, the default database and the default
 report directories are resolved from the current directory, and a `.env` file is read from there
@@ -148,6 +148,47 @@ The run id is printed on the first line of a `run` summary: `run <id> [provider/
 baseline name that is not found exits 3. Otherwise the exit code is the verdict's, as in the table
 below.
 
+## `init`: create starter files
+
+```text
+sentinelqa init [directory]
+```
+
+It writes `evals/dataset.json`, `evals/prompt.json` and `evals/suite.json` under the directory
+(default: the current one) and prints the commands to run next. If any of the three exists it writes
+nothing and exits 3. The files are the customer-support example that `demo` uses, scripted for the
+mock provider. They need no key.
+
+## `gate`: compare with a Git revision
+
+```text
+sentinelqa gate --base-ref <revision> --prompt <file> --dataset <file> --suite <file>
+                [--provider mock|groq] [--report-dir <dir>] [--summary <file>]
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--base-ref REV` | required | Git revision that holds the earlier prompt |
+| `--prompt`, `--dataset`, `--suite` | required | Input files, as for `run` |
+| `--provider` | the `PROVIDER` setting | `mock` or `groq` |
+| `--report-dir PATH` | `reports/gate` | Reports go to its `base` and `candidate` folders |
+| `--summary PATH` | none | Append a Markdown summary, for example to `$GITHUB_STEP_SUMMARY` |
+
+It runs the prompt from the revision, then the current file, and compares them. Both runs use the
+**current** dataset and suite, so a change to those is not what it measures. It must run inside the
+Git repository, and the revision must be in the clone.
+
+- It uses a temporary database and deletes it. `DATABASE_URL` and your baselines are not touched.
+- The exit code is the verdict's (see [below](#exit-codes)). If cases of the earlier prompt did not
+  execute, nothing is compared and it exits 2.
+- **A prompt that the revision does not have is not compared.** It says so, writes a `no-base` file
+  into the report directory and exits 0. A renamed prompt is therefore not checked.
+- It removes the reports of an earlier gate from the report directory, and no other file.
+- The summary holds counts and the verdict only, never case names or text.
+
+The repository's `action.yml` wraps this command for GitHub Actions: see the
+[README](../README.md#use-the-gate-in-another-repository).
+
 ## `demo`: the offline demonstration
 
 ```text
@@ -156,13 +197,13 @@ below.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--root PATH` | `.` | Project directory that holds the demo inputs |
+| `--root PATH` | the files in the package | A source checkout to read the demo inputs from |
 | `--report-dir PATH` | `reports/demo` | Directory for the report files |
 
-The demo evaluates the customer-support classifier from the repository's fixtures: it reads
-`datasets/golden/customer_support.json`, `suites/customer_support.json` and
-`prompts/customer_classifier/baseline.json` and `degraded.json` under `--root`. It therefore needs
-a source checkout (the Docker image does not include them).
+The demo evaluates a customer-support classifier. Its inputs ship inside the package, so it runs
+from any folder. With `--root` it reads `datasets/golden/customer_support.json`,
+`suites/customer_support.json` and `prompts/customer_classifier/baseline.json` and `degraded.json`
+under that directory instead.
 
 It runs the baseline prompt and saves it as the baseline `customer-support-demo` (replacing the one
 from an earlier demo), runs the same prompt again and compares it, then runs the degraded prompt
@@ -170,7 +211,7 @@ and compares that. A report is written for each of those two comparisons.
 
 - **Fixed database.** It always uses `sqlite:///./data/demo.db`. It ignores the `DATABASE_URL`
   setting, so it never touches your normal database. The path, like `--report-dir`, is relative
-  to the current directory, not to `--root`.
+  to the current directory.
 - **Always the mock provider.** It ignores the `PROVIDER` setting, makes no network call and needs
   no key. The mock is scripted to follow the category guide in the prompt, so the demo shows the
   workflow, not how a real model would behave.
@@ -247,7 +288,7 @@ $LASTEXITCODE
 $runId = "paste the run id here"
 & $py -m sentinelqa compare --run $runId --baseline main --report-dir reports\recheck
 
-# 4. The offline demonstration (needs the source checkout).
+# 4. The offline demonstration.
 & $py -m sentinelqa demo
 ```
 
