@@ -31,6 +31,8 @@ from sentinelqa.workflows import (
     STARTER_FILES,
     create_starter,
     evaluate,
+    export_baseline,
+    import_baseline,
     open_services,
     run_demo,
     write_reports,
@@ -61,7 +63,9 @@ def _parser() -> argparse.ArgumentParser:
     run = commands.add_parser("run", help="evaluate a prompt against a dataset")
     for name in ("dataset", "prompt", "suite"):
         run.add_argument(f"--{name}", type=Path, required=True)
-    run.add_argument("--provider", choices=("mock", "groq"), help="default: PROVIDER setting")
+    run.add_argument(
+        "--provider", choices=("mock", "groq", "ollama"), help="default: PROVIDER setting"
+    )
     run.add_argument("--baseline", help="compare the run with this baseline")
     run.add_argument("--set-baseline", help="save the run as this baseline")
     run.add_argument("--replace", action="store_true", help="overwrite an existing baseline")
@@ -72,11 +76,23 @@ def _parser() -> argparse.ArgumentParser:
     compare.add_argument("--baseline", required=True)
     compare.add_argument("--report-dir", type=Path, default=Path("reports"))
 
+    baseline = commands.add_parser("baseline", help="keep a baseline in a file, for Git and CI")
+    actions = baseline.add_subparsers(dest="action", required=True)
+    export = actions.add_parser("export", help="write a saved baseline to a file")
+    export.add_argument("name")
+    export.add_argument("--output", type=Path, required=True)
+    load = actions.add_parser("import", help="load a baseline from a file")
+    load.add_argument("file", type=Path)
+    for action in (export, load):
+        action.add_argument("--replace", action="store_true", help="overwrite what is there")
+
     gate = commands.add_parser("gate", help="compare a prompt with its version in Git")
     gate.add_argument("--base-ref", required=True, help="Git revision to compare with")
     for name in ("dataset", "prompt", "suite"):
         gate.add_argument(f"--{name}", type=Path, required=True)
-    gate.add_argument("--provider", choices=("mock", "groq"), help="default: PROVIDER setting")
+    gate.add_argument(
+        "--provider", choices=("mock", "groq", "ollama"), help="default: PROVIDER setting"
+    )
     gate.add_argument("--report-dir", type=Path, default=Path("reports/gate"))
     gate.add_argument("--summary", type=Path, help="append a Markdown summary to this file")
 
@@ -100,6 +116,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             engine.dispose()
             print("database is up to date")
             return 0
+        if arguments.command == "baseline":
+            return _baseline(arguments, settings)
         if arguments.command == "demo":
             return _demo(arguments, settings)
         return _evaluate(arguments, settings)
@@ -175,6 +193,20 @@ def _init(directory: Path) -> int:
     print(f"  sentinelqa run {inputs} --baseline main")
     print("Runs are stored in data/ and reports in reports/. Keep both out of Git.")
     return 0
+
+
+def _baseline(arguments: argparse.Namespace, settings: Settings) -> int:
+    services = open_services(settings)
+    try:
+        if arguments.action == "export":
+            export_baseline(services, arguments.name, arguments.output, replace=arguments.replace)
+            print(f"baseline {arguments.name} written to {arguments.output}")
+        else:
+            loaded = import_baseline(services, arguments.file, replace=arguments.replace)
+            print(f"baseline saved: {loaded.name} (run {loaded.run_id})")
+        return 0
+    finally:
+        services.close()
 
 
 def _gate(arguments: argparse.Namespace, settings: Settings) -> int:

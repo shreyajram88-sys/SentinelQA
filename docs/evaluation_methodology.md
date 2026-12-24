@@ -273,7 +273,8 @@ Assumptions and limits:
   An exact test is conservative on small samples.
 - The interval is approximate. It and the test are computed separately and can disagree near
   the boundary. The formulas follow the reference code of Fagerland et al. (R package
-  `contingencytables`); no published numeric example was checked.
+  `contingencytables`). The tests also check one published numeric result for each: the McNemar
+  example in the R package `exact2x2` and the paired Newcombe interval in `ratesci`.
 - Cache hits are excluded from latency and cost. Latency is that of the successful attempt and
   excludes retries and waiting.
 - Below 10 pairs the bootstrap reports means only. On small or skewed samples its interval can

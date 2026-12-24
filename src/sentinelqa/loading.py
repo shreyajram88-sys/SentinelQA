@@ -7,6 +7,7 @@ from typing import Any, NoReturn
 from pydantic import BaseModel, ValidationError
 
 from sentinelqa.core.exceptions import LoadError
+from sentinelqa.domain.baseline_file import BaselineFile
 from sentinelqa.domain.datasets import DatasetVersion, TestCase
 from sentinelqa.domain.evaluation import EvaluationSuite
 from sentinelqa.domain.prompts import PromptVersion
@@ -59,6 +60,18 @@ def load_prompt(path: Path) -> PromptVersion:
 
 def load_suite(path: Path) -> EvaluationSuite:
     return _validate(EvaluationSuite, _parse(_read(path), str(path)), str(path))
+
+
+def load_baseline(path: Path) -> BaselineFile:
+    where = f"baseline file {path}"
+    try:
+        text = _read(path)
+    except LoadError as exc:
+        raise LoadError(f"baseline file: {exc}") from None
+    file = _validate(BaselineFile, _parse(text, where), where)
+    if not file.checksum:
+        raise LoadError(f"{where}: it has no checksum; export it again")
+    return file
 
 
 def _read(path: Path) -> str:

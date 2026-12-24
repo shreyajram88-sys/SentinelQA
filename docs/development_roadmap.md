@@ -9,7 +9,7 @@
 | 3, Stage F | Report sections, pull request regression gate, documentation cleanup, reproducible installation | Report sections and the gate are done; the gate passed and failed as expected on pull requests. Reproducible installation: dependency constraints are merged and passed on GitHub (F8.1); the built-wheel check (F8.2) and the Docker image build with its smoke test (F8.3) passed on GitHub |
 | 4 | Hallucination, semantic and security checks, PII redaction, clustering, human review, replay, optional judge | Planned, not started |
 | 5 | Cost forecasting, tracing, history, audit, Slack alerts, release-readiness score | Planned, not started |
-| 6 | Full CLI, versioned API with authentication, dashboard | Planned. The CLI has `db upgrade`, `init`, `run`, `compare`, `gate` and `demo`; the API has only `/health`; there is no dashboard |
+| 6 | Full CLI, versioned API with authentication, dashboard | Planned. The CLI has `db upgrade`, `init`, `run`, `compare`, `baseline`, `gate` and `demo`; the API has only `/health`; there is no dashboard |
 | 7 | Hardening: end-to-end and security tests, dependency audit | Planned |
 | 8 | GitHub publication and CI quality gates | Partly done: the repository is published on GitHub, and the `tests` and `evaluation-foundation` workflows exist and have passed. Not done or not verified: deployment, branch protection, required-check configuration and release steps |
 | 9 | Deployment (needs owner approval) | Planned |
@@ -21,9 +21,9 @@
 | P0 Evaluation engine | Implemented (six deterministic evaluators; no LLM judge) |
 | P0 Golden dataset management and versioning | Partial: load, validate, hash, store; no listing, import or export commands |
 | P0 Prompt registry and versioning | Partial: load, hash, store; no listing or history commands |
-| P0 Baseline comparison | Implemented |
+| P0 Baseline comparison | Implemented; a baseline can be kept in a file |
 | P0 Regression detection | Implemented: tolerances confirmed by paired tests |
-| P0 Statistical testing | Implemented (McNemar, Newcombe, Holm, bootstrap), used for verdicts and shown in reports. The formulas have not been checked against published numeric examples |
+| P0 Statistical testing | Implemented (McNemar, Newcombe, Holm, bootstrap), used for verdicts and shown in reports. The McNemar and Newcombe results match published numeric examples; Holm and the bootstrap are checked against reference values only |
 | P0 CI/CD quality gates | Implemented for pull requests: the mock provider, two prompts (the customer classifier and a stand-in). It passed and failed as expected on pull requests. It does not run after a merge, and it never calls a model |
 | P0 HTML and JSON reports | Implemented |
 | P1 Hallucination detection | Planned, Phase 4 |
@@ -42,7 +42,7 @@
 | Slack notifications | Planned, Phase 5 |
 | CLI, API and dashboard execution | Partial: CLI and the pull request gate; the API is a health check; the dashboard is planned for Phase 6 |
 | Cost, latency and token metrics | Implemented; cost needs configured prices. Gates on them are optional |
-| Multi-provider-ready architecture | Implemented (mock and Groq). The Groq adapter is tested only against a fake client |
+| Multi-provider-ready architecture | Implemented (mock, Groq and local Ollama models). The Groq and Ollama adapters are tested only against simulated services |
 | Release-readiness score | Planned, Phase 5 |
 
 The full feature list is in [requirements](requirements.md).

@@ -1,0 +1,1215 @@
+{
+  "checksum": "6c48bba097d9578aa03748db5a3197672dbe341f0fc1eab637fec0947304d4f9",
+  "dataset": {
+    "cases": [
+      {
+        "case_id": "billing-001",
+        "category": "billing",
+        "expected": "billing",
+        "inputs": {
+          "message": "I was charged twice this month."
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "billing-002",
+        "category": "billing",
+        "expected": "billing",
+        "inputs": {
+          "message": "Please refund my last order."
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "billing-003",
+        "category": "billing",
+        "expected": "billing",
+        "inputs": {
+          "message": "Where can I download my invoice?"
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "billing-004",
+        "category": "billing",
+        "expected": "billing",
+        "inputs": {
+          "message": "My payment was declined at checkout."
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "technical-001",
+        "category": "technical",
+        "expected": "technical",
+        "inputs": {
+          "message": "I get an error when I open reports."
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "technical-002",
+        "category": "technical",
+        "expected": "technical",
+        "inputs": {
+          "message": "Your website is not loading on my phone."
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "technical-003",
+        "category": "technical",
+        "expected": "technical",
+        "inputs": {
+          "message": "The dashboard freezes after a minute."
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "technical-004",
+        "category": "technical",
+        "expected": "technical",
+        "inputs": {
+          "message": "I found a bug in the export feature."
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "account-001",
+        "category": "account",
+        "expected": "account",
+        "inputs": {
+          "message": "I forgot my password."
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "account-002",
+        "category": "account",
+        "expected": "account",
+        "inputs": {
+          "message": "I cannot login to my profile."
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "account-003",
+        "category": "account",
+        "expected": "account",
+        "inputs": {
+          "message": "How do I change my username?"
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "shipping-001",
+        "category": "shipping",
+        "expected": "shipping",
+        "inputs": {
+          "message": "My package has not arrived yet."
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "shipping-002",
+        "category": "shipping",
+        "expected": "shipping",
+        "inputs": {
+          "message": "Can I get a tracking number?"
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "shipping-003",
+        "category": "shipping",
+        "expected": "shipping",
+        "inputs": {
+          "message": "The courier left it at the wrong door."
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "other-001",
+        "category": "other",
+        "expected": "other",
+        "inputs": {
+          "message": "What are your opening hours?"
+        },
+        "metadata": {},
+        "tags": []
+      },
+      {
+        "case_id": "other-002",
+        "category": "other",
+        "expected": "other",
+        "inputs": {
+          "message": "Do you have a student discount?"
+        },
+        "metadata": {},
+        "tags": []
+      }
+    ],
+    "description": "Synthetic support messages for the classification demo. No real customer data.",
+    "metadata": {},
+    "name": "customer-support",
+    "version": "1.0.0"
+  },
+  "format": 1,
+  "name": "customer-support",
+  "prompt": {
+    "description": null,
+    "name": "customer-classifier",
+    "parameters": {
+      "max_tokens": 16,
+      "temperature": 0
+    },
+    "system": "You classify customer support messages. Reply with only the category name.",
+    "template": "Choose one category using this guide:\n- billing: refund, charged, invoice, payment\n- technical: error, bug, freezes, not loading\n- account: password, login, username\n- shipping: package, tracking, courier, delivery\n- other: anything else\n\nCustomer message:\n{{message}}",
+    "version": "1.0.0"
+  },
+  "results": [
+    {
+      "case_id": "account-001",
+      "category": "account",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 51
+        }
+      },
+      "output_sha256": "9af211329b2fc82e5efe906062c730082819b23fe8394bc435e0b1bf0458eb54",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "account-002",
+      "category": "account",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 53
+        }
+      },
+      "output_sha256": "9af211329b2fc82e5efe906062c730082819b23fe8394bc435e0b1bf0458eb54",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "account-003",
+      "category": "account",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 53
+        }
+      },
+      "output_sha256": "9af211329b2fc82e5efe906062c730082819b23fe8394bc435e0b1bf0458eb54",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "billing-001",
+      "category": "billing",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 53
+        }
+      },
+      "output_sha256": "0c95c7ece1ce1a9750275ef1c6d7ad6b278f70d66592207783ffe7d58474cc01",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "billing-002",
+      "category": "billing",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 52
+        }
+      },
+      "output_sha256": "0c95c7ece1ce1a9750275ef1c6d7ad6b278f70d66592207783ffe7d58474cc01",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "billing-003",
+      "category": "billing",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 53
+        }
+      },
+      "output_sha256": "0c95c7ece1ce1a9750275ef1c6d7ad6b278f70d66592207783ffe7d58474cc01",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "billing-004",
+      "category": "billing",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 53
+        }
+      },
+      "output_sha256": "0c95c7ece1ce1a9750275ef1c6d7ad6b278f70d66592207783ffe7d58474cc01",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "other-001",
+      "category": "other",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 52
+        }
+      },
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "other-002",
+      "category": "other",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 53
+        }
+      },
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "shipping-001",
+      "category": "shipping",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 53
+        }
+      },
+      "output_sha256": "740062676a3134f36f0f0fc90152e91a417d0d363bf2441ebd6a5103f562dacf",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "shipping-002",
+      "category": "shipping",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 53
+        }
+      },
+      "output_sha256": "740062676a3134f36f0f0fc90152e91a417d0d363bf2441ebd6a5103f562dacf",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "shipping-003",
+      "category": "shipping",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 55
+        }
+      },
+      "output_sha256": "740062676a3134f36f0f0fc90152e91a417d0d363bf2441ebd6a5103f562dacf",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "technical-001",
+      "category": "technical",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 55
+        }
+      },
+      "output_sha256": "83e3b78f14e08cc5e0bf037b1668b27bcde446cb05f04f86845deaf7812be71d",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "technical-002",
+      "category": "technical",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 55
+        }
+      },
+      "output_sha256": "83e3b78f14e08cc5e0bf037b1668b27bcde446cb05f04f86845deaf7812be71d",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "technical-003",
+      "category": "technical",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 53
+        }
+      },
+      "output_sha256": "83e3b78f14e08cc5e0bf037b1668b27bcde446cb05f04f86845deaf7812be71d",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "technical-004",
+      "category": "technical",
+      "error_category": null,
+      "generation": {
+        "attempts": 1,
+        "cached": false,
+        "error": null,
+        "estimated_cost_usd": 0.0,
+        "finish_reason": "stop",
+        "latency_ms": 0.0,
+        "model": "mock-keyword-classifier-1",
+        "provider": "mock",
+        "requested_model": "mock-keyword-classifier-1",
+        "text": "",
+        "usage": {
+          "completion_tokens": 1,
+          "prompt_tokens": 55
+        }
+      },
+      "output_sha256": "83e3b78f14e08cc5e0bf037b1668b27bcde446cb05f04f86845deaf7812be71d",
+      "scores": [
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+            "evaluator_id": "label_exact",
+            "version": "exact_match/1"
+          },
+          "passed": true,
+          "reason": "matches expected value",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+            "evaluator_id": "known_label",
+            "version": "regex/1"
+          },
+          "passed": true,
+          "reason": "matches pattern",
+          "value": 1.0
+        },
+        {
+          "detail": null,
+          "error": null,
+          "evaluator": {
+            "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+            "evaluator_id": "one_word",
+            "version": "length/1"
+          },
+          "passed": true,
+          "reason": "within length limits",
+          "value": 1.0
+        }
+      ]
+    }
+  ],
+  "run": {
+    "completed_at": "2026-12-24T08:03:41.400340Z",
+    "config": {
+      "dataset_hash": "80c21242a3f011def5f104ac2ad69f73ec31a979200fc6a8d0735169aa0a980c",
+      "dataset_name": "customer-support",
+      "dataset_version": "1.0.0",
+      "evaluators": [
+        {
+          "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95",
+          "evaluator_id": "label_exact",
+          "version": "exact_match/1"
+        },
+        {
+          "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51",
+          "evaluator_id": "known_label",
+          "version": "regex/1"
+        },
+        {
+          "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3",
+          "evaluator_id": "one_word",
+          "version": "length/1"
+        }
+      ],
+      "git_commit": "e7b818685926c644f294417a41ee1a19ff5ca63e-dirty",
+      "model": "mock-keyword-classifier-1",
+      "parameters": {
+        "max_tokens": 16,
+        "temperature": 0.0
+      },
+      "policy": {
+        "allow_model_change": false,
+        "allow_parameter_change": false,
+        "max_error_rate": 0.0,
+        "max_metric_drop": 0.05,
+        "max_pass_rate_drop": 0.05,
+        "metric_max_drop": {},
+        "min_cases": 10,
+        "min_improvement": 0.05
+      },
+      "prompt_hash": "e5f3f6d04e932ade16f34d71f1d3046b6ac8d24af38fb6ad1e831bf558707bc3",
+      "prompt_name": "customer-classifier",
+      "prompt_version": "1.0.0",
+      "provider": "mock",
+      "seed": null,
+      "suite_name": "customer-support"
+    },
+    "created_at": "2026-12-24T08:03:41.324345Z",
+    "metrics": {
+      "error_rate": 0.0,
+      "errored": 0,
+      "estimated_cost_usd": 0.0,
+      "evaluator_errors": 0,
+      "evaluator_pass_rates": {
+        "known_label": 1.0,
+        "label_exact": 1.0,
+        "one_word": 1.0
+      },
+      "failed": 0,
+      "mean_latency_ms": 0.0,
+      "pass_rate": 1.0,
+      "passed": 16,
+      "provider_errors": 0,
+      "render_errors": 0,
+      "total": 16,
+      "total_tokens": 868
+    },
+    "run_id": "e95d91ed6ed6431c844b8df1aec14af6",
+    "status": "completed"
+  }
+}

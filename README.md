@@ -215,6 +215,20 @@ Retries, timeout, concurrency, rate limit and the budgets below are set in `.env
 
 Cost is reported only if you supply prices.
 
+## Local models with Ollama (free)
+
+[Ollama](https://ollama.com) runs a model on your own computer: no API key, no charge, and prompts stay on the machine. Install it, download a model with `ollama pull <model>`, set `OLLAMA_MODEL` to that model's name and pass `--provider ollama`.
+
+- Only an Ollama server on this computer is accepted. Ollama's cloud models are refused by name, and SentinelQA asks Ollama whether a model is forwarded elsewhere before it sends a prompt.
+- Token and request budgets still apply. A larger dataset may need a higher `EVALUATION_TOKEN_BUDGET`.
+- `OLLAMA_TIMEOUT_SECONDS` is 300 by default, because the first call also loads the model.
+- Real models vary between runs. Compare a prompt with itself first to see how much.
+- The adapter is tested only against a simulated server so far.
+
+## Keep a baseline in Git
+
+`sentinelqa baseline export main --output evals/baseline.json` writes a saved baseline to one file. In another checkout or in CI, `sentinelqa baseline import evals/baseline.json` loads it, and `sentinelqa run ... --baseline main` compares with it, without running the old prompt again. The file holds the dataset, the prompt and the scores, but never model answers. This repository keeps [its own](baselines/customer_support.json). See the [command reference](docs/cli.md#baseline-keep-a-baseline-in-a-file).
+
 ## Security practices
 
 - **Secrets.** Keep `.env` local: it is excluded from Git and from the Docker build context. Use a secret store in deployment. The Groq key is held as a secret value in settings, and provider errors are sanitized so that they do not carry request content. That is not a guarantee that a key can never reach a log, so do not log settings or requests yourself.
@@ -232,6 +246,6 @@ SentinelQA runs deterministic evaluations, stores them, compares a run with a ba
 - No LLM judge, hallucination, semantic or security checks, and no PII redaction.
 - No dashboard, and the API offers only a health check.
 - The demo uses a scripted mock, not a language model.
-- The Groq adapter is tested only against a fake client.
+- The Groq and Ollama adapters are tested only against simulated services.
 - The Docker image is built and smoke-tested on GitHub Actions only; it is not published or deployed anywhere. The `tests` workflow, which has `test`, `wheel` and `docker` jobs, runs on pushes and pull requests, and the `evaluation-foundation` workflow runs on pull requests only, not after a merge. Its regression gate covers two prompts with the mock provider, so it says nothing about a real model. It was shown to pass and to fail on pull requests; see the [CI gate guide](docs/ci_gates.md).
 - The Docker image is the API server. It has no datasets, prompts or suites besides the example files inside the package.
