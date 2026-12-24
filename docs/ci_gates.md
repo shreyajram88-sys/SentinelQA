@@ -1,6 +1,7 @@
 # CI gates
 
-SentinelQA has two GitHub Actions workflows. This guide explains what each one runs, what the pull
+SentinelQA has two GitHub Actions workflows that test it, and a third, `security`, that checks the
+pinned packages for known vulnerabilities every week and whenever the pins change. This guide explains what each one runs, what the pull
 request **evaluation gate** does and does not prove, how to read its result, how to run it on your
 own machine, and what its security model is. How verdicts are decided and what the statistics mean
 is in the [methodology](evaluation_methodology.md); this page links to it and does not repeat it.
