@@ -165,6 +165,7 @@ def run_script(tmp_path: Path, *arguments: str, **environment: str) -> tuple[int
     shim = tmp_path / "bin"
     shim.mkdir()
     (shim / "docker").write_text(STAND_IN, "utf-8", newline="\n")
+    (shim / "docker").chmod(0o755)  # Linux skips a file on PATH that is not executable
     log = tmp_path / "calls.log"
     log.write_text("", "utf-8")
     env = {**os.environ, "SHIM_LOG": log.as_posix(), **environment}
