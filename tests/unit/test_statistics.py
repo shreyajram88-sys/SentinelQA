@@ -470,3 +470,21 @@ def test_bootstrap_median_ratio_matches_scipy() -> None:
     ratio, interval = bootstrap_median_ratio(OLD, NEW)
     assert ratio == pytest.approx(0.1036691542288557)
     assert (interval.low, interval.high) == near(0.0020054499249870794, 0.177691605839416)
+
+
+# --- published results ------------------------------------------------------
+
+
+def test_newcombe_matches_a_published_result() -> None:
+    """Airway reactivity before and after stem cell transplantation (Bentur et al. 2009).
+
+    Limits as printed for MOVER-NW in the `ratesci` R package's "Paired contrasts" vignette.
+    """
+    found = newcombe_interval(table(both=1, gained=1, lost=7, neither=12))
+    assert found is not None
+    assert (round(found.low, 4), round(found.high, 4)) == (-0.5069, -0.0256)
+
+
+def test_mcnemar_matches_a_published_result() -> None:
+    """The table (21, 9, 2, 12) in the `exact2x2` R package's exact McNemar vignette."""
+    assert round(mcnemar_exact(9, 2), 5) == 0.06543
