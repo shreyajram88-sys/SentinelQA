@@ -12,7 +12,10 @@
   measurement, not a protection.
 - Restrict logs to operational metadata; avoid raw prompts, responses, and credentials by default.
 - Apply request, token, concurrency, and retry budgets to prevent runaway usage.
-- Review and update pinned dependency ranges through normal dependency maintenance before production use.
+- Python packages are pinned to versions, GitHub Actions to commits and the Docker base image to a
+  digest. The `security` workflow audits the Python packages weekly. Actions and the base image are
+  updated by hand.
+- How to report a vulnerability is in the [security policy](../SECURITY.md).
 - Model response text is not persisted unless `STORE_RESPONSE_CONTENT=true`. Datasets and
   prompts are stored in plaintext; see [methodology](evaluation_methodology.md#privacy).
 - Provider error messages are sanitized and never include request content.

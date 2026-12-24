@@ -3,9 +3,9 @@
 # tools or wheel files. The build context is the allow-list in .dockerignore.
 #
 # The RUN mounts need BuildKit, the default builder of current Docker (DOCKER_BUILDKIT=1 otherwise).
-# The base tag is not pinned to a digest yet.
+# The base image is pinned to a digest. Update both stages together to get its security fixes.
 
-FROM python:3.13-slim-bookworm AS builder
+FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7 AS builder
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /build
 COPY requirements.txt constraints.txt ./
@@ -16,7 +16,7 @@ COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN pip wheel --no-deps --no-build-isolation -c constraints.txt --wheel-dir /wheels .
 
-FROM python:3.13-slim-bookworm AS runtime
+FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7 AS runtime
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1 \
     PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 # Offline: only the builder's wheels are used. They are mounted, so they stay out of the image.
