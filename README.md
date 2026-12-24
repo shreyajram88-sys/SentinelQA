@@ -4,9 +4,9 @@
 
 **Did that prompt change make the answers worse?** SentinelQA runs a prompt against a set of questions with known answers, compares the result with an earlier version, and fails the build when the drop is statistically confirmed.
 
-![SentinelQA report with a REGRESSION verdict: the pass rate fell from 100% to 31.2%, with 11 newly failing cases](docs/sample_report/regression.png)
+![SentinelQA report with a REGRESSION verdict: the pass rate fell from 100% to 75%, with 10 newly failing cases out of 40](docs/sample_report/real_model_regression.png)
 
-*From the built-in demo, which uses a scripted model. See the [case study](docs/case_study.md) for this result and for runs on two real local models.*
+*A real result. Cutting one category from a prompt made a local model (`qwen3.5:4b`) fail 10 of 40 questions it had answered correctly before. The [case study](docs/case_study.md) has the details, the limits and the runs that did not prove anything.*
 
 - **Evidence, not a feeling.** Each question is compared with itself across the two versions, using an exact McNemar test and confidence intervals. If the evidence is too thin, it says so.
 - **Free and offline by default.** The demo and the tests need no API key. Real models can run locally with Ollama, or through Groq.
@@ -125,7 +125,7 @@ Cost is reported only if you supply prices.
 - No dashboard, and the API offers only a health check.
 - The demo uses a scripted mock, not a language model.
 - The Groq adapter is tested only against a fake client. The Ollama adapter has been run by hand on two local models; the automated tests use a simulated server.
-- No regression has been statistically confirmed on a real model yet. A real drop from 16 to 13 correct answers was flagged as INCONCLUSIVE, because 16 cases are too few to prove it (see the [case study](docs/case_study.md)).
+- On a real model, only one large and deliberate regression has been confirmed, on 40 hand-written questions (see the [case study](docs/case_study.md)). Subtle changes are untested.
 - The Docker image is built and smoke-tested on GitHub Actions only; it is not published or deployed anywhere. The `tests` workflow, which has `test`, `wheel` and `docker` jobs, runs on pushes and pull requests, and the `evaluation-foundation` workflow runs on pull requests only, not after a merge. Its regression gate covers two prompts with the mock provider, so it says nothing about a real model. It was shown to pass and to fail on pull requests; see the [CI gate guide](docs/ci_gates.md).
 - The Docker image is the API server. It has no datasets, prompts or suites besides the example files inside the package.
 
