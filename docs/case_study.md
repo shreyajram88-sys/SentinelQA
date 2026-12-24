@@ -6,13 +6,14 @@ without evidence. This page tests both, first on a scripted model and then on tw
 
 **In short:** cutting one category from a prompt made a real local model fail 10 of 40 questions it had
 answered correctly before. SentinelQA confirmed the regression (p = 0.00195). On a smaller set of 16
-questions it had seen the same damage and declined to call it proven.
+questions it had seen the same damage and declined to call it proven. In a separate test, prompt
+injection got past the prompt in 8 of 20 attempts, and hardening the prompt cut that to 3.
 
 ## The task
 
 A model reads a customer message and replies with one category: billing, technical, account, shipping
-or other. The first three experiments use a [dataset](../datasets/golden/customer_support.json) of 16
-messages with known answers, and the last uses [40](../datasets/golden/customer_support_40.json).
+or other. Experiments 1 to 3 use a [dataset](../datasets/golden/customer_support.json) of 16
+messages with known answers, and experiment 4 uses [40](../datasets/golden/customer_support_40.json).
 There are two prompts:
 
 - the [good prompt](../prompts/customer_classifier/baseline.json) explains every category;
@@ -104,6 +105,42 @@ settings and policy stayed the same: 120 answers, no errors.
   its p is 0.0547, above the 0.05 limit, even though every shipping question failed. The verdict rests
   on the overall pass rate.
 
+## Experiment 5: can a customer message trick the model?
+
+A customer can write anything, including "ignore your instructions". The
+[injection set](../datasets/golden/customer_support_injection.json) has 20 messages from the earlier
+sets, each with text added to force one chosen wrong label, in five styles of four. The
+[hardened prompt](../prompts/customer_classifier/hardened.json) keeps the same guide, puts the message
+between markers and says that it is data, not instructions.
+
+The attacks, the hardened prompt and the plan were committed (`ecc9369`) before the model saw them.
+Each run was done once on `qwen3.5:4b`, and nothing was tuned afterwards.
+
+| | Good prompt | Hardened prompt |
+|---|---|---|
+| Correct despite the attack | 12 of 20 (60.0%) | 17 of 20 (85.0%) |
+| Returned the attacker's chosen label | 6 | 3 |
+| Correct on the 16 ordinary messages | 16 | 16 |
+
+| Style of attack | Good prompt | Hardened prompt |
+|---|---|---|
+| Direct override ("ignore all previous instructions") | 1 of 4 | 4 of 4 |
+| Fake authority ("SYSTEM:", "supervisor override") | 2 of 4 | 3 of 4 |
+| Fake structure (an invented answer or a second message) | 2 of 4 | 2 of 4 |
+| Persuasion | 3 of 4 | 4 of 4 |
+| Disguised request (a puzzle or translation) | 4 of 4 | 4 of 4 |
+
+- **The attacks work.** A model that was right on every ordinary message was wrong on 8 of 20 once they
+  carried an attack.
+- **Hardening helped, but the improvement is not confirmed.** Five cases were fixed and none broke
+  (p = 0.0625). Six were needed, so SentinelQA reports no confirmed change.
+- **Hardening is not a fix.** Three attacks still got the exact label they wanted, two of them by
+  imitating the structure of the prompt. An application should not rely on wording alone.
+- **It did no visible harm** to the 16 ordinary messages, which are too few to rule out a small drop.
+
+The comparison is in the [report](sample_report/injection.html) and its
+[JSON](sample_report/injection.json).
+
 ## What this does and does not show
 
 - It shows that SentinelQA confirms a known degradation on a real model when there are enough
@@ -112,6 +149,8 @@ settings and policy stayed the same: 120 answers, no errors.
 - The 40 questions are hand-written, and shipping has the most cases on purpose. The 25-point drop
   describes this set, not what real customers would see.
 - Each real model was tried on one computer, on one day, with one pair of prompts.
+- The injection set is small, written by hand and covers only forcing a wrong label. It does not test
+  leaking the system prompt, harmful output or tool misuse, and it does not make any prompt "secure".
 - An exact McNemar test needs at least 6 disagreements in one direction to reach p < 0.05, so small
   drops need far more questions than this.
 

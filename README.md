@@ -125,7 +125,7 @@ Cost is reported only if you supply prices.
 - No dashboard, and the API offers only a health check.
 - The demo uses a scripted mock, not a language model.
 - The Groq adapter is tested only against a fake client. The Ollama adapter has been run by hand on two local models; the automated tests use a simulated server.
-- On a real model, only one large and deliberate regression has been confirmed, on 40 hand-written questions (see the [case study](docs/case_study.md)). Subtle changes are untested.
+- On a real model, only one large and deliberate regression has been confirmed, on 40 hand-written questions (see the [case study](docs/case_study.md)). Subtle changes are untested. The prompt injection set has 20 cases of one kind, and hardening the prompt did not stop them all.
 - The Docker image is built and smoke-tested on GitHub Actions only; it is not published or deployed anywhere. The `tests` workflow, which has `test`, `wheel` and `docker` jobs, runs on pushes and pull requests, and the `evaluation-foundation` workflow runs on pull requests only, not after a merge. Its regression gate covers two prompts with the mock provider, so it says nothing about a real model. It was shown to pass and to fail on pull requests; see the [CI gate guide](docs/ci_gates.md).
 - The Docker image is the API server. It has no datasets, prompts or suites besides the example files inside the package.
 
