@@ -28,6 +28,10 @@ FILES = {
     "sentinelqa/__init__.py": b"__version__ = '0.1.0'\n",
     "sentinelqa/py.typed": b"",
     "sentinelqa/storage/migrations/script.py.mako": b"<%! %>\n",
+    "sentinelqa/examples/dataset.json": b"{}",
+    "sentinelqa/examples/suite.json": b"{}",
+    "sentinelqa/examples/prompt.json": b"{}",
+    "sentinelqa/examples/degraded_prompt.json": b"{}",
     "sentinelqa-0.1.0.dist-info/METADATA": b"Name: sentinelqa\n",
 }
 
