@@ -313,7 +313,7 @@ def test_the_block_holds_no_content_and_repeats_exactly() -> None:
 
 def test_the_measurement_builder_cannot_compute_statistics() -> None:
     source = open(module.__file__, encoding="utf-8").read()
-    for forbidden in ("engine.", "scipy", "compare(", "sum("):
+    for forbidden in ("engine.", "numpy", "compare(", "sum("):
         assert forbidden not in source
 
 

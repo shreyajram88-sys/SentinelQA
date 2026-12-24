@@ -46,9 +46,9 @@ def test_the_approved_sqlalchemy_pin_is_kept() -> None:
     assert pins()[canonicalize_name("sqlalchemy")] == Version("2.0.49")
 
 
-def test_the_unused_scikit_learn_is_not_required_or_pinned() -> None:
+def test_removed_dependencies_are_not_required_or_pinned() -> None:
     texts = [(ROOT / name).read_text("utf-8") for name in ("requirements.txt", "constraints.txt")]
-    assert not any("scikit-learn" in text for text in texts)
+    assert not any(name in text for text in texts for name in ("scikit-learn", "scipy"))
     assert "sklearn" not in (ROOT / ".github" / "workflows" / "tests.yml").read_text("utf-8")
 
 

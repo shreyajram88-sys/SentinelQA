@@ -4,12 +4,13 @@ Every difference is candidate minus baseline.
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from numbers import Real
-from statistics import median
+from statistics import NormalDist, median
 from typing import Any
 
-from scipy.stats import binomtest, bootstrap
+import numpy as np
+from numpy.typing import NDArray
 
 from sentinelqa.domain.statistics import (
     BinaryComparison,
@@ -25,6 +26,9 @@ DEFAULT_SEED = 20_240_101
 DEFAULT_MIN_PAIRS = 10
 _BATCH = 500  # bounds the memory used by resampling
 
+_Rows = NDArray[np.int64]
+_Floats = NDArray[np.float64]
+
 
 def mcnemar_exact(baseline_only_pass: int, candidate_only_pass: int) -> float:
     """Two-sided exact McNemar p-value from the two discordant counts.
@@ -38,7 +42,13 @@ def mcnemar_exact(baseline_only_pass: int, candidate_only_pass: int) -> float:
     discordant = baseline_only_pass + candidate_only_pass
     if discordant == 0:
         return 1.0
-    return float(binomtest(baseline_only_pass, discordant, 0.5).pvalue)
+    # Exact integers until the last step: twice the smaller tail of Binomial(n, 0.5).
+    term = tail = 1
+    for k in range(min(baseline_only_pass, candidate_only_pass)):
+        term = term * (discordant - k) // (k + 1)
+        tail += term
+    probability: float = 2 * tail / 2**discordant
+    return min(1.0, probability)
 
 
 def newcombe_interval(
@@ -78,8 +88,33 @@ def newcombe_interval(
 
 
 def _wilson(successes: int, n: int, confidence: float) -> tuple[float, float]:
-    found = binomtest(successes, n).proportion_ci(confidence, method="wilson")
-    return float(found.low), float(found.high)
+    """Wilson's score interval for one proportion (1927), without a continuity correction."""
+    z = -NormalDist().inv_cdf((1 - confidence) / 2)
+    rate = successes / n
+    scale = 2 * (n + z * z)
+    center = (2 * successes + z * z) / scale
+    margin = z * math.sqrt(4 * n * rate * (1 - rate) + z * z) / scale
+    low = 0.0 if successes == 0 else center - margin
+    high = 1.0 if successes == n else center + margin
+    return low, high
+
+
+def _percentile_interval(
+    statistic: Callable[[_Rows], _Floats], n: int, confidence: float, resamples: int, seed: int
+) -> tuple[float, float]:
+    """Percentile bootstrap interval. `statistic` maps rows of drawn positions to one value each.
+
+    NumPy guarantees that the legacy RandomState stream never changes, so a seed gives the same
+    interval in every NumPy version. Changing the generator or the batch size changes results.
+    """
+    generator = np.random.RandomState(seed)
+    batches = [
+        statistic(generator.randint(0, n, size=(min(_BATCH, resamples - start), n), dtype=np.int64))
+        for start in range(0, resamples, _BATCH)
+    ]
+    values = np.concatenate(batches)
+    tail = (1 - confidence) / 2
+    return float(np.percentile(values, tail * 100)), float(np.percentile(values, (1 - tail) * 100))
 
 
 def compare_binary(
@@ -157,25 +192,21 @@ def bootstrap_paired(
     if len(old) < min_pairs:
         return BootstrapComparison(status="insufficient_data", **settings, **point)
 
-    def interval(statistic: Any) -> Interval:
-        found = bootstrap(
-            (new, old),
-            statistic,
-            paired=True,
-            vectorized=True,
-            batch=_BATCH,
-            n_resamples=resamples,
-            confidence_level=confidence,
-            method="percentile",
-            random_state=seed,
-        ).confidence_interval
-        return Interval(low=float(found.low), high=float(found.high))
+    olds: _Floats = np.array(old, dtype=np.float64)
+    news: _Floats = np.array(new, dtype=np.float64)
+    differences = news - olds
 
-    def mean_difference(new_: Any, old_: Any, axis: int) -> Any:
-        return (new_ - old_).mean(axis=axis)
+    def mean_difference(rows: _Rows) -> _Floats:
+        found: _Floats = differences[rows].mean(axis=1)
+        return found
 
-    def relative_change(new_: Any, old_: Any, axis: int) -> Any:
-        return new_.mean(axis=axis) / old_.mean(axis=axis) - 1
+    def relative_change(rows: _Rows) -> _Floats:
+        found: _Floats = news[rows].mean(axis=1) / olds[rows].mean(axis=1) - 1
+        return found
+
+    def interval(statistic: Callable[[_Rows], _Floats]) -> Interval:
+        low, high = _percentile_interval(statistic, len(old), confidence, resamples, seed)
+        return Interval(low=low, high=high)
 
     return BootstrapComparison(
         status="ok",
@@ -207,24 +238,14 @@ def bootstrap_median_ratio(
         raise ValueError("ratios need positive values")
     ratios = [n / o for n, o in zip(new, old, strict=True)]
 
-    def middle(sample: Any, axis: int) -> Any:
-        ordered = sample.copy()
-        ordered.sort(axis=axis)
-        size = ordered.shape[axis]
-        low, high = ordered.take((size - 1) // 2, axis=axis), ordered.take(size // 2, axis=axis)
-        return (low + high) / 2
+    sample: _Floats = np.array(ratios, dtype=np.float64)
 
-    found = bootstrap(
-        (ratios,),
-        middle,
-        vectorized=True,
-        batch=_BATCH,
-        n_resamples=resamples,
-        confidence_level=confidence,
-        method="percentile",
-        random_state=seed,
-    ).confidence_interval
-    interval = Interval(low=float(found.low) - 1, high=float(found.high) - 1)
+    def middle(rows: _Rows) -> _Floats:
+        found: _Floats = np.median(sample[rows], axis=1)
+        return found
+
+    low, high = _percentile_interval(middle, len(ratios), confidence, resamples, seed)
+    interval = Interval(low=low - 1, high=high - 1)
     return median(ratios) - 1, interval
 
 

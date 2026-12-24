@@ -1,6 +1,6 @@
 # Constraints for requirements-dev.txt on Linux with Python 3.13, which is what the GitHub Actions
 # workflows run on. They pin every package those requirements install there, so that CI installs
-# agree. Nothing else uses this file yet.
+# agree. The Dockerfile and scripts/verify_wheel.py install with it too.
 #
 # This is not a cross-platform lock file and has no hashes. pip applies it on Windows too, and
 # ignores pins for packages that it does not install; Windows-only packages such as colorama are
@@ -47,7 +47,6 @@ pytest-cov==6.3.0
 python-dotenv==1.2.4
 pyyaml==6.0.5
 ruff==0.17.7
-scipy==1.18.1
 sniffio==1.3.1
 sqlalchemy==2.0.49
 starlette==1.10.0
