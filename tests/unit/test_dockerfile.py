@@ -14,7 +14,10 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-BASE = "python:3.13-slim-bookworm"
+BASE = (
+    "python:3.13-slim-bookworm"
+    "@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7"
+)
 
 Instruction = tuple[str, str]
 
