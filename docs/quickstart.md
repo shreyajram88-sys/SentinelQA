@@ -17,8 +17,9 @@ measurement of model quality.
   window may not have.
 - Open the window in the **project root** (the folder that holds `README.md`) and do not change
   directory: every path below is relative to it.
-- The supported way to start SentinelQA is `python -m sentinelqa`. There is no `sentinelqa`
-  command on your PATH. The guide runs it as `& $py -m sentinelqa`.
+- The guide runs SentinelQA as `& $py -m sentinelqa`, which works without activating the virtual
+  environment. The installed `sentinelqa` command does the same.
+- In a hurry? `sentinelqa init` writes a ready-made example instead of the files below.
 
 ## 1. Create a sandbox and isolate its database
 

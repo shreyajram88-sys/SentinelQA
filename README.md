@@ -29,7 +29,42 @@ After the setup above, from the project root:
 .venv\Scripts\python.exe -m sentinelqa demo
 ```
 
+The demo inputs ship inside the package, so it also works from any folder once SentinelQA is installed.
+
 It evaluates a support-message classifier, saves a baseline, re-runs the same prompt (PASS) and then a deliberately degraded one (REGRESSION). Reports go to `reports/demo/`, the database to `data/demo.db`. The model is a scripted mock that follows the category guide in the prompt, so it shows the workflow, not how a real model would behave.
+
+## Start your own evaluation
+
+An installed SentinelQA provides the `sentinelqa` command; `python -m sentinelqa` does the same.
+
+```powershell
+sentinelqa init
+sentinelqa run --dataset evals/dataset.json --prompt evals/prompt.json --suite evals/suite.json --set-baseline main
+```
+
+`init` writes a small working example into `evals/` and never overwrites a file. Edit `evals/prompt.json` and run again with `--baseline main` to compare. The [quickstart](docs/quickstart.md) explains each step.
+
+## Use the gate in another repository
+
+`sentinelqa gate` compares a prompt file with the same file at a Git revision and exits 1 on a confirmed regression. As a GitHub Actions step:
+
+```yaml
+on: pull_request
+jobs:
+  prompt-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the gate reads the base revision from this clone
+      - uses: shreyajram88-sys/SentinelQA@main
+        with:
+          prompt: evals/prompt.json
+          dataset: evals/dataset.json
+          suite: evals/suite.json
+```
+
+By default it uses the offline mock, a scripted keyword classifier that suits the `init` example but not other prompts. Judging a real prompt needs a real model: `provider: groq`, with `GROQ_API_KEY` and `GROQ_MODEL` in the job's environment, which spends your quota. The action needs a Linux or macOS runner; it is tested on Linux only. See the [command reference](docs/cli.md#gate-compare-with-a-git-revision).
 
 ## Build and verify the wheel
 
@@ -52,9 +87,8 @@ $env:SENTINELQA_VERIFY_WHEEL = "1"
 - It also reads the wheel file itself (the "wheel contents" step): the wheel must contain `sentinelqa/py.typed` and `sentinelqa/storage/migrations/script.py.mako`, and have exactly one `RECORD`. Every `RECORD` row must name a file that is in the wheel, with a matching SHA-256 hash and size, and `RECORD` must list itself with empty hash and size fields. A duplicate file, or a file in the wheel that `RECORD` does not list, fails the check. A failure names the file and the mismatch. Signatures are not checked. The checking code has fast tests in `tests/integration/test_installed_wheel.py` that build small wheels and need no network.
 - It needs network access to the package index, for the build backend and the dependencies. It needs no API key and makes no model call: the demo uses the mock provider.
 - On one Windows machine the script took about 1 minute, and about 5 minutes with `--installed-tests`. These are single measurements, not guarantees.
-- The demo still reads its datasets, prompts and suites from a source checkout, because the wheel does not contain them.
 - To build only a wheel, use a folder outside the repository: `python -m pip wheel --no-deps -w <folder> .`. The build can leave `build/` and `*.egg-info` folders in the repository. Both are ignored by git.
-- The `wheel` job in the `tests` workflow runs this check on GitHub. It has not run there yet, so its Linux behavior and duration are unverified: see the [CI gate guide](docs/ci_gates.md#the-wheel-job).
+- The `wheel` job in the `tests` workflow runs this check on GitHub: see the [CI gate guide](docs/ci_gates.md#the-wheel-job).
 
 ## Documentation
 
@@ -200,4 +234,4 @@ SentinelQA runs deterministic evaluations, stores them, compares a run with a ba
 - The demo uses a scripted mock, not a language model.
 - The Groq adapter is tested only against a fake client.
 - The Docker image is built and smoke-tested on GitHub Actions only; it is not published or deployed anywhere. The `tests` workflow, which has `test`, `wheel` and `docker` jobs, runs on pushes and pull requests, and the `evaluation-foundation` workflow runs on pull requests only, not after a merge. Its regression gate covers two prompts with the mock provider, so it says nothing about a real model. It was shown to pass and to fail on pull requests; see the [CI gate guide](docs/ci_gates.md).
-- The demo runs from a source checkout only. The Docker image is the API server and deliberately leaves out datasets, prompts and suites.
+- The Docker image is the API server. It has no datasets, prompts or suites besides the example files inside the package.

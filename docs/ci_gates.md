@@ -205,7 +205,8 @@ here from the source and the tests. How GitHub renders them was not inspected fo
 
 ## Run the gate locally
 
-`scripts/prompt_gate.sh` is the same script that CI runs.
+`scripts/prompt_gate.sh` is the same script that CI runs. It calls [`sentinelqa gate`](cli.md#gate-compare-with-a-git-revision)
+with this repository's dataset and suite and the mock provider.
 
 **Prerequisites:**
 - **Bash.** On Windows use Git Bash, which comes with Git for Windows. The script was run for this
@@ -396,8 +397,8 @@ Adding one entry to the matrix is **not enough** if the prompt does not fit the 
    has no such file.
 
 **A different dataset or suite is not supported by the script.** `scripts/prompt_gate.sh` names the
-dataset and the suite directly. To gate another one you would change the script (for example to take
-them as arguments), extend `tests/regression/test_prompt_gate.py`, and update this guide.
+dataset and the suite directly. For another one, call
+[`sentinelqa gate`](cli.md#gate-compare-with-a-git-revision), which takes them as options.
 
 ## Terminology
 
