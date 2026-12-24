@@ -57,6 +57,7 @@ def test_maps_request_and_response() -> None:
     path, body = server.requests[-1]
     assert path == "/api/chat"
     assert body["model"] == "llama3.2" and body["stream"] is False
+    assert body["think"] is False  # thinking would use up a short answer limit
     assert body["options"] == {"temperature": 0.0, "num_predict": 1024, "seed": 1}
     assert body["messages"][0] == {"role": "system", "content": "be brief"}
     assert (result.provider, result.text, result.finish_reason) == ("ollama", "answer", "stop")

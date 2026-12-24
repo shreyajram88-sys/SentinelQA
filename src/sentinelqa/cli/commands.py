@@ -39,6 +39,7 @@ from sentinelqa.workflows import (
 )
 
 _EXIT = {Verdict.PASS: 0, Verdict.IMPROVEMENT: 0, Verdict.REGRESSION: 1}
+WEAK_BASELINE = 0.5  # below this pass rate, saving a baseline prints a warning
 DEMO_DATABASE = "sqlite:///./data/demo.db"
 
 
@@ -176,9 +177,20 @@ def _evaluate(arguments: argparse.Namespace, settings: Settings) -> int:
                 arguments.set_baseline, run.run_id, replace=arguments.replace
             )
             print(f"baseline saved: {arguments.set_baseline}")
+            _warn_if_weak(run)
         return code
     finally:
         services.close()
+
+
+def _warn_if_weak(run: RunRecord) -> None:
+    rate = RunMetrics.model_validate(run.metrics).pass_rate
+    if rate is not None and rate < WEAK_BASELINE:
+        print(
+            f"warning: only {rate:.1%} of the cases passed. A baseline this weak has little room "
+            "to get worse, so a later comparison can pass without showing much.",
+            file=sys.stderr,
+        )
 
 
 def _init(directory: Path) -> int:
