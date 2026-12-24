@@ -7,9 +7,9 @@
 | 2 | Dataset/prompt loading, evaluators, runner, baselines, comparison, threshold verdicts, reports | Done. The `tests` workflow has passed on GitHub |
 | 3 | McNemar, bootstrap intervals, practical significance, category and drift analysis | Implemented. Closes with Stage F, below |
 | 3, Stage F | Report sections, pull request regression gate, documentation cleanup, reproducible installation | Report sections and the gate are done; the gate passed and failed as expected on pull requests. Reproducible installation: dependency constraints are merged and passed on GitHub (F8.1); the built-wheel check (F8.2) and the Docker image build with its smoke test (F8.3) passed on GitHub |
-| 4 | Hallucination, semantic and security checks, PII redaction, clustering, human review, replay, optional judge | Pattern-based PII redaction is done; the rest is planned |
+| 4 | Hallucination, semantic and security checks, PII redaction, clustering, human review, replay, optional judge | Pattern-based PII redaction and replay are done, and there is a small prompt injection set; the rest is planned |
 | 5 | Cost forecasting, tracing, history, audit, Slack alerts, release-readiness score | Planned, not started |
-| 6 | Full CLI, versioned API with authentication, dashboard | Planned. The CLI has `db upgrade`, `init`, `run`, `compare`, `baseline`, `gate` and `demo`; the API has only `/health`; there is no dashboard |
+| 6 | Full CLI, versioned API with authentication, dashboard | Planned. The CLI has `db upgrade`, `init`, `run`, `compare`, `replay`, `baseline`, `gate` and `demo`; the API has only `/health`; there is no dashboard |
 | 7 | Hardening: end-to-end and security tests, dependency audit | Planned |
 | 8 | GitHub publication and CI quality gates | Partly done: the repository is published on GitHub, and the `tests` and `evaluation-foundation` workflows exist and have passed. Not done or not verified: deployment, branch protection, required-check configuration and release steps |
 | 9 | Deployment (needs owner approval) | Planned |
@@ -31,7 +31,7 @@
 | P1 Prompt injection and security tests | Partial: a 20-case label-forcing set, run by hand on one local model. No other attack types |
 | P1 Human-in-the-loop review | Planned, Phase 4 |
 | P1 Failure clustering | Planned, Phase 4 |
-| P1 Evaluation replay | Planned, Phase 4; run records hold the needed hashes and settings |
+| P1 Evaluation replay | Implemented: `replay` repeats a stored run; the suite file is still needed |
 | P1 Observability and tracing | Planned, Phase 5; structured logger only |
 | P1 Cost and budget protection | Partial: budgets and limits enforced; no forecasting; the cost cap needs configured prices |
 | P1 PII detection and redaction | Partial: emails, phone, card and IPv4 numbers, by pattern, when `REDACT_PII=true`. Names and addresses are not detected |

@@ -33,7 +33,7 @@ SentinelQA evaluates versions of prompts and LLM-powered applications against ve
 | 11 | Prompt injection and security regression tests | Partial: 20 label-forcing cases, run by hand on one local model |
 | 12 | Human-in-the-loop evaluation | Not started |
 | 13 | Failure clustering | Not started |
-| 14 | Evaluation replay | Not started |
+| 14 | Evaluation replay | Implemented; needs the original suite file |
 | 15 | LLM observability and tracing | Not started; a structured logger exists |
 | 16 | Cost protection and API budgets | Partial: budgets and limits are enforced; no forecasting; the cost cap needs configured prices |
 | 17 | PII detection and redaction | Partial: by pattern, opt-in |

@@ -35,7 +35,7 @@ place that wires services to concrete storage.
 | `reporting/` | JSON report (with its `explanation` block) and the HTML report |
 | `storage/` | SQLAlchemy models, repositories, Alembic migrations |
 | `api/` | Liveness route only |
-| `cli/` | `db upgrade`, `init`, `run`, `compare`, `baseline`, `gate`, `demo` |
+| `cli/` | `db upgrade`, `init`, `run`, `compare`, `replay`, `baseline`, `gate`, `demo` |
 
 Planned features have no package or module until they are implemented; see the
 [roadmap](development_roadmap.md).

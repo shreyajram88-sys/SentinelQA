@@ -151,6 +151,25 @@ The run id is printed on the first line of a `run` summary: `run <id> [provider/
 baseline name that is not found exits 3. Otherwise the exit code is the verdict's, as in the table
 below.
 
+## `replay`: repeat a stored run
+
+```text
+sentinelqa replay --run <run-id> --suite <file> [--provider mock|groq|ollama] [--report-dir <dir>]
+```
+
+`replay` runs a stored evaluation again and compares the result with the original. It takes the
+dataset, prompt, parameters, seed, model and policy from the database, so later edits to your files
+do not matter. It prints how many answers were exactly the same and exits with the verdict's code.
+Use it to see how much a model varies, or whether it changed.
+
+- `--suite` is needed because the database keeps only a hash of each evaluator's configuration. If
+  the evaluators in the file are not the ones the run used, it exits 3 before calling a model.
+- It **calls the model** of the original run. To repeat a Groq run you must add `--provider groq`,
+  so that quota is never spent by accident. Another provider is refused.
+- Ollama and Groq can change a model behind the same name. SentinelQA records the name only.
+- With `REDACT_PII=true`, a run that was stored with recognisable personal data is refused.
+- Timeouts, budgets and concurrency come from your current settings. No baseline is created.
+
 ## `baseline`: keep a baseline in a file
 
 ```text

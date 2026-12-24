@@ -142,7 +142,15 @@ class EvaluationService:
 
     def compare(self, run_id: str, baseline_name: str) -> Comparison:
         """Compare under the candidate run's recorded policy and persist the outcome."""
-        reference = self._comparisons.get_baseline(baseline_name)
+        return self._compare(run_id, self._comparisons.get_baseline(baseline_name))
+
+    def compare_replay(self, run_id: str, original_id: str) -> Comparison:
+        """Compare a replay with the run it repeats. No baseline is created or changed."""
+        return self._compare(
+            run_id, Baseline(name=f"original run {original_id}", run_id=original_id)
+        )
+
+    def _compare(self, run_id: str, reference: Baseline) -> Comparison:
         baseline, candidate = self._runs.get(reference.run_id), self._runs.get(run_id)
         comparison = compare(
             reference,

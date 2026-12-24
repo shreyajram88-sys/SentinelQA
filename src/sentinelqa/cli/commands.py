@@ -34,6 +34,7 @@ from sentinelqa.workflows import (
     export_baseline,
     import_baseline,
     open_services,
+    replay,
     run_demo,
     write_reports,
 )
@@ -77,6 +78,16 @@ def _parser() -> argparse.ArgumentParser:
     compare.add_argument("--baseline", required=True)
     compare.add_argument("--report-dir", type=Path, default=Path("reports"))
 
+    again = commands.add_parser("replay", help="repeat a stored run and compare the two")
+    again.add_argument("--run", required=True)
+    again.add_argument("--suite", type=Path, required=True, help="the suite the run used")
+    again.add_argument(
+        "--provider",
+        choices=("mock", "groq", "ollama"),
+        help="must be the run's own provider; required to repeat a groq run",
+    )
+    again.add_argument("--report-dir", type=Path, default=Path("reports"))
+
     baseline = commands.add_parser("baseline", help="keep a baseline in a file, for Git and CI")
     actions = baseline.add_subparsers(dest="action", required=True)
     export = actions.add_parser("export", help="write a saved baseline to a file")
@@ -117,6 +128,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             engine.dispose()
             print("database is up to date")
             return 0
+        if arguments.command == "replay":
+            return _replay(arguments, settings)
         if arguments.command == "baseline":
             return _baseline(arguments, settings)
         if arguments.command == "demo":
@@ -205,6 +218,24 @@ def _init(directory: Path) -> int:
     print(f"  sentinelqa run {inputs} --baseline main")
     print("Runs are stored in data/ and reports in reports/. Keep both out of Git.")
     return 0
+
+
+def _replay(arguments: argparse.Namespace, settings: Settings) -> int:
+    services = open_services(settings)
+    try:
+        result = replay(
+            services, settings, arguments.run, arguments.suite, provider=arguments.provider
+        )
+        _print_run(result.run, services.runs.results(result.run.run_id), settings)
+        print(f"  same answer in {result.same_answers} of {result.total} cases")
+        _print_comparison(result.comparison)
+        _, html = write_reports(
+            services, result.run.run_id, arguments.report_dir, result.comparison
+        )
+        print(f"report: {html}")
+        return _exit_code(result.comparison.verdict)
+    finally:
+        services.close()
 
 
 def _baseline(arguments: argparse.Namespace, settings: Settings) -> int:
