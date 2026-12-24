@@ -33,7 +33,9 @@ def build_services(settings: Settings) -> Services:
     engine = create_database_engine(settings)
     catalog = CatalogService(SqlCatalogRepository(engine))
     runs = RunService(
-        SqlRunRepository(engine), store_response_content=settings.store_response_content
+        SqlRunRepository(engine),
+        store_response_content=settings.store_response_content,
+        redact_pii=settings.redact_pii,
     )
     return Services(
         catalog=catalog,

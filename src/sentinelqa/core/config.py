@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     groq_input_cost_per_million: float | None = Field(default=None, ge=0)
     groq_output_cost_per_million: float | None = Field(default=None, ge=0)
     store_response_content: bool = False
+    redact_pii: bool = False
 
     @field_validator("log_format")
     @classmethod

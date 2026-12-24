@@ -13,6 +13,7 @@ from sentinelqa.domain.runs import RunRecord, Verdict
 from sentinelqa.loading import load_baseline, load_dataset, load_prompt, load_suite
 from sentinelqa.providers.factory import build_provider
 from sentinelqa.providers.mock_behaviours import build_mock
+from sentinelqa.redaction import personal_data, redact_dataset, redact_prompt
 from sentinelqa.reporting.files import write_atomically
 from sentinelqa.reporting.html_report import render_html
 from sentinelqa.reporting.json_report import build_report, render_json
@@ -57,6 +58,14 @@ def evaluate(
     name = provider or settings.provider
     mock = build_mock(loaded.mock_behaviour) if name == "mock" else None
     data, template = load_dataset(dataset), load_prompt(prompt)
+    if settings.redact_pii:
+        data, template = redact_dataset(data), redact_prompt(template)
+    elif found := personal_data(data, template):
+        listed = ", ".join(f"{kind} {count}" for kind, count in sorted(found.items()))
+        warn(
+            f"warning: the dataset or prompt seems to contain personal data ({listed}). It is sent "
+            "to the model and stored as it is; set REDACT_PII=true to replace it"
+        )
     model = build_provider(settings, name, mock=mock)
     limit = settings.max_evaluation_requests
     if settings.cost_protection_enabled and len(data.cases) > limit:
