@@ -47,7 +47,7 @@ SentinelQA evaluates versions of prompts and LLM-powered applications against ve
 | Historical evaluation tracking | Partial: runs are stored; no query or trend views |
 | Failure investigation | Partial: per-case reasons, newly failing cases and exclusions |
 | Slack notifications | Not started |
-| Multi-provider-ready interfaces, Groq as the primary hosted provider | Implemented for the mock, Groq and local Ollama providers; the Groq and Ollama adapters are tested only against simulated services |
+| Multi-provider-ready interfaces, Groq as the primary hosted provider | Implemented for the mock, Groq and local Ollama providers; the automated tests use simulated services, and only the Ollama adapter has also been run by hand on a real model |
 | CLI, API, GitHub Actions and dashboard execution modes | Partial: CLI and the pull request gate; the API is a health check; no dashboard |
 
 ## Constraints
