@@ -31,6 +31,31 @@ After the setup above, from the project root:
 
 It evaluates a support-message classifier, saves a baseline, re-runs the same prompt (PASS) and then a deliberately degraded one (REGRESSION). Reports go to `reports/demo/`, the database to `data/demo.db`. The model is a scripted mock that follows the category guide in the prompt, so it shows the workflow, not how a real model would behave.
 
+## Build and verify the wheel
+
+`pip install -e .` (see the setup above) is for development: Python imports the package straight from `src/`. To check that the *built package* works on its own, build a wheel, install it into a clean environment and use it from there:
+
+```powershell
+.venv\Scripts\python.exe scripts\verify_wheel.py
+.venv\Scripts\python.exe scripts\verify_wheel.py --installed-tests
+```
+
+The script builds the wheel from a copy of the sources (with the pinned `setuptools==84.2.1`), creates a fresh virtual environment in a temporary folder outside the repository, and installs the wheel there with `constraints.txt` (not editable). It then runs everything with `python -I` from an empty directory and checks the metadata, that every module is imported from the new environment and not from the checkout, the command line, the database migrations, the offline mock demo and the failure paths. With `--installed-tests` it also runs the repository's tests against the installed wheel, from a copy of `tests/` that has no `src/` directory. The temporary files are removed at the end. `--wheel FILE` verifies an existing wheel instead of building one, and `--keep` keeps the temporary folder.
+
+The same check is available as an opt-in test, off by default because it is slow. It runs the script with `--installed-tests`:
+
+```powershell
+$env:SENTINELQA_VERIFY_WHEEL = "1"
+.venv\Scripts\python.exe -m pytest tests/integration/test_installed_wheel.py -rP
+```
+
+- It also reads the wheel file itself (the "wheel contents" step): the wheel must contain `sentinelqa/py.typed` and `sentinelqa/storage/migrations/script.py.mako`, and have exactly one `RECORD`. Every `RECORD` row must name a file that is in the wheel, with a matching SHA-256 hash and size, and `RECORD` must list itself with empty hash and size fields. A duplicate file, or a file in the wheel that `RECORD` does not list, fails the check. A failure names the file and the mismatch. Signatures are not checked. The checking code has fast tests in `tests/integration/test_installed_wheel.py` that build small wheels and need no network.
+- It needs network access to the package index, for the build backend and the dependencies. It needs no API key and makes no model call: the demo uses the mock provider.
+- On one Windows machine the script took about 1 minute, and about 5 minutes with `--installed-tests`. These are single measurements, not guarantees.
+- The demo still reads its datasets, prompts and suites from a source checkout, because the wheel does not contain them.
+- To build only a wheel, use a folder outside the repository: `python -m pip wheel --no-deps -w <folder> .`. The build can leave `build/` and `*.egg-info` folders in the repository. Both are ignored by git.
+- The `wheel` job in the `tests` workflow runs this check on GitHub. It has not run there yet, so its Linux behavior and duration are unverified: see the [CI gate guide](docs/ci_gates.md#the-wheel-job).
+
 ## Documentation
 
 - [Quickstart](docs/quickstart.md): evaluate your own prompt step by step, with the mock provider and an isolated database.
@@ -179,5 +204,6 @@ SentinelQA runs deterministic evaluations, stores them, compares a run with a ba
 - No dashboard, and the API offers only a health check.
 - The demo uses a scripted mock, not a language model.
 - The Groq adapter is tested only against a fake client.
-- The Docker image has never been built, so it is untested. The `tests` workflow runs on pushes and pull requests, and the `evaluation-foundation` workflow runs on pull requests only, not after a merge. Its regression gate covers two prompts with the mock provider, so it says nothing about a real model. It was shown to pass and to fail on pull requests; see the [CI gate guide](docs/ci_gates.md).
+- The Docker image has never been built, so it is untested. The `tests` workflow, which has a `test` job and a `wheel` job, runs on pushes and pull requests, and the `evaluation-foundation` workflow runs on pull requests only, not after a merge. Its regression gate covers two prompts with the mock provider, so it says nothing about a real model. It was shown to pass and to fail on pull requests; see the [CI gate guide](docs/ci_gates.md).
+- The `wheel` job, which builds the wheel and verifies it in a clean environment, has not yet run on GitHub Actions. The check has been run locally on Windows only, and its Linux behavior is unverified.
 - The demo runs from a source checkout only. The Docker image is the API server and deliberately leaves out datasets, prompts and suites.

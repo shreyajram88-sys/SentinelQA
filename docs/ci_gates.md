@@ -13,7 +13,7 @@ language model: see [What the gates prove](#what-the-gates-prove-and-do-not-prov
 
 | Workflow | File | Runs on | What it does |
 |---|---|---|---|
-| `tests` | `.github/workflows/tests.yml` | Every push and every pull request | Installs `requirements-dev.txt` with `constraints.txt` and the package, then runs `pip check`, ruff, the format check, mypy, `db upgrade`, `alembic check` and pytest with coverage |
+| `tests` | `.github/workflows/tests.yml` | Every push and every pull request | Two parallel jobs. `test` installs `requirements-dev.txt` with `constraints.txt` and the package, then runs `pip check`, ruff, the format check, mypy, `db upgrade`, `alembic check` and pytest with coverage. `wheel` builds the wheel and verifies it in a clean environment ([below](#the-wheel-job)) |
 | `evaluation-foundation` | `.github/workflows/evaluation.yml` | A pull request that changes one of the paths below, and a manual start (`workflow_dispatch`) | Runs the `self-test` job and the `gate` jobs |
 
 The evaluation workflow starts on a pull request only when it changes at least one of these paths:
@@ -58,7 +58,7 @@ A manual start runs `self-test` only: the `gate` job has the condition
   hashes, so a package can still change if its pin is edited or a build is replaced upstream.
 - The workflow token has `contents: read` and nothing else. The workflow sets `PROVIDER: mock` and
   `STORE_RESPONSE_CONTENT: "false"` for every job.
-- There is no job timeout and no concurrency group.
+- `evaluation.yml` has no job timeout and no concurrency group. (The `wheel` job in `tests.yml` has a timeout: see [The wheel job](#the-wheel-job).)
 
 ### What a passing `self-test` shows
 
@@ -66,6 +66,19 @@ A manual start runs `self-test` only: the `gate` job has the condition
 example prompt must give REGRESSION, otherwise it exits 3 and the job fails. A pass therefore shows
 that the engine can still detect the known-bad prompt. It does not show anything about the pull
 request's own prompt change, and it says nothing about the `gate` wiring.
+
+### The wheel job
+
+The `tests` workflow has a second job, `wheel`, next to `test`. It is not an evaluation gate: it does not read a prompt and it does not feed the gate above. It checks the *package*: that a freshly built wheel installs into a clean environment and works there. As configured in `.github/workflows/tests.yml`:
+
+- It runs on `ubuntu-latest` with Python 3.13, on every push and every pull request, in parallel with `test` (no `needs`). It has `timeout-minutes: 25`.
+- It installs `requirements-dev.txt` with `constraints.txt` and the package with `--no-deps -e .` (the tests import `sentinelqa`), then runs `pip check`.
+- It runs `python -m pytest tests/integration/test_installed_wheel.py -rP` with `SENTINELQA_VERIFY_WHEEL=1`. That test runs `scripts/verify_wheel.py --installed-tests`, which builds the wheel, installs it into a fresh virtual environment with `constraints.txt` and checks it there, including the repository's tests run against the installed wheel. The checks are described in the [README](../README.md#build-and-verify-the-wheel). The test prints the script's output, so `-rP` shows it in the job log.
+- The same script also reads the built wheel file: it must contain `sentinelqa/py.typed` and `sentinelqa/storage/migrations/script.py.mako`, have exactly one `RECORD`, and every `RECORD` row must match its file by existence, SHA-256 hash and size, with `RECORD` listing itself with empty hash and size fields. Duplicate and unlisted files fail, and the error names the file and the mismatch. Signatures are not checked.
+- It uses the workflow's read-only token (`contents: read`), no secrets and the offline mock provider. It makes no model call. It needs the package index.
+- `tests/unit/test_wheel_workflow.py` checks these properties in the workflow file. It cannot show that the job passes.
+
+**Status:** this job has been configured but has **not yet run on GitHub Actions**. The wheel check has been run locally on Windows only. Its Linux behavior and duration are unmeasured.
 
 ## What the gates prove, and do not prove
 
@@ -392,6 +405,7 @@ them as arguments), extend `tests/regression/test_prompt_gate.py`, and update th
 
 ## What was not verified
 
+- The `wheel` job of the `tests` workflow: it has not yet run on GitHub Actions. The wheel check has been run locally on Windows only, and its Linux behavior and duration are unmeasured.
 - How GitHub displays the job summary, the annotations and the artifact list.
 - Branch protection and required-check settings.
 - The comparison of trusted inputs on GitHub's merge checkout (tested locally with git, not seen in

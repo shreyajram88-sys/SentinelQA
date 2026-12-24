@@ -1,8 +1,19 @@
+# The API server of the image built by the Dockerfile. Nothing here needs an API key: the default
+# provider is the offline mock, and GROQ_* are optional.
+#
+# The image's default command serves the API and never migrates or writes reports. For the CLI, run
+# the same service so that it shares the volume. Reports go where --report-dir says (the default,
+# `reports`, is inside the container and is lost), so give a path under the volume:
+#   docker compose run --rm sentinelqa python -m sentinelqa db upgrade
+#   docker compose run --rm sentinelqa python -m sentinelqa run ... --report-dir /app/data/reports
+# The image holds no datasets, prompts or suites: mount or pass your own.
 services:
   sentinelqa:
-    build: .
+    build:
+      context: .
+      target: runtime
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000" # the container's port 8000 (EXPOSE), published on this host only
     environment:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/sentinelqa.db}
@@ -10,11 +21,23 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-}
     volumes:
+      # A new named volume takes the owner of the image's /app/data (uid 10001). A bind mount would
+      # keep the host folder's owner, which then has to allow uid 10001 to write.
       - sentinelqa-data:/app/data
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      # Python is in the image and urlopen fails on a connection error or an HTTP error status.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
       interval: 30s
-      timeout: 3s
+      timeout: 5s
       retries: 3
+      start_period: 10s
 volumes:
   sentinelqa-data:
