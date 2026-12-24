@@ -48,7 +48,7 @@ migrations itself before it starts.
 | `--dataset PATH` | yes | | Golden dataset, `.json` or `.jsonl` |
 | `--prompt PATH` | yes | | Prompt file |
 | `--suite PATH` | yes | | Evaluation suite file: evaluators, policy and, for the mock, its behaviour |
-| `--provider {mock,groq}` | no | the `PROVIDER` setting (`mock` unless you changed it) | Model provider for this run |
+| `--provider {mock,groq,ollama}` | no | the `PROVIDER` setting (`mock` unless you changed it) | Model provider for this run |
 | `--baseline NAME` | no | none | Compare the run with the stored baseline of this name |
 | `--set-baseline NAME` | no | none | Save the run as the baseline of this name |
 | `--replace` | no | off | Allow `--set-baseline` to overwrite an existing baseline |
@@ -62,6 +62,9 @@ policy value, an unknown evaluator type or an unknown mock behaviour) is reporte
 `--provider groq` needs `GROQ_API_KEY` and `GROQ_MODEL`, and it makes real, budgeted requests: see
 [Groq provider and cost limits](../README.md#groq-provider-and-cost-limits). Without them the
 command fails with exit 3. With the mock provider no key and no network are needed.
+
+`--provider ollama` needs `OLLAMA_MODEL` and a running Ollama server on this computer: see
+[Local models with Ollama](../README.md#local-models-with-ollama-free).
 
 ### What a run does
 
@@ -148,6 +151,26 @@ The run id is printed on the first line of a `run` summary: `run <id> [provider/
 baseline name that is not found exits 3. Otherwise the exit code is the verdict's, as in the table
 below.
 
+## `baseline`: keep a baseline in a file
+
+```text
+sentinelqa baseline export <name> --output <file> [--replace]
+sentinelqa baseline import <file> [--replace]
+```
+
+`export` writes a stored baseline to one JSON file. `import` loads that file into the current
+database under the same name, so that `run --baseline <name>` can compare with it on another
+computer or in CI. Importing the same file twice changes nothing.
+
+- The file holds the **full text of the dataset and the prompt**, the run's settings and the scores.
+  Model answers and score details are never written, even with `STORE_RESPONSE_CONTENT=true`.
+- `--replace` is needed to overwrite an existing file, or to move a name that already points at
+  another run.
+- `import` rejects a file that is incomplete, or whose content does not match its checksum, and
+  stores nothing. The checksum catches accidental edits; it does not prove who made the file.
+- The usual comparison rules apply: the dataset, evaluators, provider and model must match, so a
+  baseline made with a local model can only be compared where that model runs.
+
 ## `init`: create starter files
 
 ```text
@@ -163,14 +186,14 @@ mock provider. They need no key.
 
 ```text
 sentinelqa gate --base-ref <revision> --prompt <file> --dataset <file> --suite <file>
-                [--provider mock|groq] [--report-dir <dir>] [--summary <file>]
+                [--provider mock|groq|ollama] [--report-dir <dir>] [--summary <file>]
 ```
 
 | Option | Default | Meaning |
 |---|---|---|
 | `--base-ref REV` | required | Git revision that holds the earlier prompt |
 | `--prompt`, `--dataset`, `--suite` | required | Input files, as for `run` |
-| `--provider` | the `PROVIDER` setting | `mock` or `groq` |
+| `--provider` | the `PROVIDER` setting | `mock`, `groq` or `ollama` |
 | `--report-dir PATH` | `reports/gate` | Reports go to its `base` and `candidate` folders |
 | `--summary PATH` | none | Append a Markdown summary, for example to `$GITHUB_STEP_SUMMARY` |
 
@@ -305,10 +328,10 @@ To use a newer prompt as the baseline only if it passes, combine the options:
 ## Limits
 
 - There is no command to list, show or delete runs, baselines, datasets or prompts, and none to
-  export a run. `compare` needs a run id that you noted from the `run` output or the report.
+  export a run that is not a baseline. `compare` needs a run id that you noted from the `run` output or the report.
 - `compare` re-evaluates under the policy recorded with the run, not under the current suite file.
-- Only the mock and Groq providers exist. The Groq adapter has been tested only against a fake
-  client.
+- Only the mock, Groq and Ollama providers exist. The Groq and Ollama adapters have been tested
+  only against simulated services.
 - The HTML report is intended for human readers and the JSON report for programmatic use.
   Although the JSON report has a schema version, backward compatibility of its fields and
   semantics is not currently guaranteed.

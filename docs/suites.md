@@ -247,7 +247,7 @@ zero latency and zero cost.
 ## `mock_behaviour`
 
 `mock_behaviour` chooses how the offline **mock provider** answers. It is only used when the
-provider is the mock, and it is **ignored** when you run with `--provider groq`. The mock is a
+provider is the mock, and it is **ignored** when you run with `--provider groq` or `ollama`. The mock is a
 scripted stand-in: it shows how the workflow behaves and says nothing about how a real model would
 answer.
 

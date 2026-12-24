@@ -26,7 +26,7 @@ place that wires services to concrete storage.
 |---|---|
 | `core/` | Settings, logging, exceptions, secret masking |
 | `domain/` | Dataset, prompt, generation, run, suite and comparison models |
-| `providers/` | Contract, mock, Groq adapter, resilient wrapper, factory |
+| `providers/` | Contract, mock, Groq and Ollama adapters, resilient wrapper, factory |
 | `budgets/` | Request, token and cost budget; rate limiter; cost estimate |
 | `engine/` | Evaluators, runner, scoring, compatibility checks, threshold detector, pairing, statistics, measurement gates, drift detector |
 | `services/` | Catalog, run lifecycle, evaluation and baselines |
@@ -35,7 +35,7 @@ place that wires services to concrete storage.
 | `reporting/` | JSON report (with its `explanation` block) and the HTML report |
 | `storage/` | SQLAlchemy models, repositories, Alembic migrations |
 | `api/` | Liveness route only |
-| `cli/` | `db upgrade`, `init`, `run`, `compare`, `gate`, `demo` |
+| `cli/` | `db upgrade`, `init`, `run`, `compare`, `baseline`, `gate`, `demo` |
 
 Planned features have no package or module until they are implemented; see the
 [roadmap](development_roadmap.md).

@@ -323,9 +323,10 @@ same way before it can confirm a drop. How the verdict is decided is in the
 ## Try your own data
 
 Replace the dataset, the prompts and the suite with your own, in the same format. The mock only
-understands prompts written like the sample. To test a real model you would use the Groq provider
-with an API key and a budget, which is outside this guide: see
-[Groq provider and cost limits](../README.md#groq-provider-and-cost-limits).
+understands prompts written like the sample. To test a real model, which is outside this guide, use
+a free local one ([Local models with Ollama](../README.md#local-models-with-ollama-free)) or Groq
+with an API key and a budget
+([Groq provider and cost limits](../README.md#groq-provider-and-cost-limits)).
 
 **Baseline names.** `--set-baseline NAME` creates a baseline. If `NAME` already exists in the
 database, the command stops before running anything, with `baseline already exists` and exit code
