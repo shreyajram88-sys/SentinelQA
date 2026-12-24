@@ -58,8 +58,8 @@ REQUIRED_MEMBERS = (
 # Settings that must not leak from the caller's environment into the checks.
 SETTING_PREFIXES = (
     "APP_ENV", "DATABASE_", "LOG_", "API_TIMEOUT", "MAX_", "EVALUATION_", "COST_", "PROVIDER",
-    "REQUESTS_PER", "SENTINELQA_", "RETRY_", "CACHE_", "GROQ_", "STORE_RESPONSE", "PYTHON",
-    "VIRTUAL_ENV", "PIP_",
+    "REQUESTS_PER", "SENTINELQA_", "RETRY_", "CACHE_", "GROQ_", "OLLAMA_", "STORE_RESPONSE",
+    "PYTHON", "VIRTUAL_ENV", "PIP_",
 )  # fmt: skip
 
 # Tests that read the repository itself (workflows, pyproject, sources) and so cannot run from a
@@ -77,7 +77,7 @@ REPOSITORY_TESTS = (
     "tests/integration/test_installed_wheel.py",
 )
 # Fixtures and helpers the remaining tests read relative to the repository root.
-TEST_FILES = ("tests", "datasets", "prompts", "suites", "scripts")
+TEST_FILES = ("tests", "baselines", "datasets", "prompts", "suites", "scripts")
 ISOLATION_SUMMARY = "installed-distribution isolation:"
 
 # Written next to the copied tests. It fails the whole session unless every sentinelqa module comes
