@@ -30,7 +30,7 @@ SentinelQA evaluates versions of prompts and LLM-powered applications against ve
 |---|---|---|
 | 9 | Hallucination detection | Not started |
 | 10 | Semantic regression detection | Not started |
-| 11 | Prompt injection and security regression tests | Not started |
+| 11 | Prompt injection and security regression tests | Partial: 20 label-forcing cases, run by hand on one local model |
 | 12 | Human-in-the-loop evaluation | Not started |
 | 13 | Failure clustering | Not started |
 | 14 | Evaluation replay | Not started |
