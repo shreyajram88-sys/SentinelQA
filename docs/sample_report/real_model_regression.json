@@ -1,0 +1,1748 @@
+{
+  "schema_version": 1,
+  "method_note": "Verdicts are threshold-based and confirmed with exact McNemar tests on paired cases. Where they were computed, confidence intervals for the pass rate and evaluators are shown in the HTML report and recorded in the JSON report, under explanation. Categories have no intervals.",
+  "run": {
+    "run_id": "e7c9eaf07cb4468eba598ec98360baab",
+    "config": {
+      "dataset_name": "customer-support-40",
+      "dataset_hash": "445a53ce7aeb0aa1963221910f7a9eee22f66302fd91a0e62356887be491146e",
+      "prompt_name": "customer-classifier",
+      "prompt_hash": "301e76f1c421df057a792a895fee594eb3ba7a1c6222fafbdac321136f741593",
+      "provider": "ollama",
+      "model": "qwen3.5:4b",
+      "evaluators": [
+        {
+          "evaluator_id": "label_exact",
+          "version": "exact_match/1",
+          "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95"
+        },
+        {
+          "evaluator_id": "known_label",
+          "version": "regex/1",
+          "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51"
+        },
+        {
+          "evaluator_id": "one_word",
+          "version": "length/1",
+          "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3"
+        }
+      ],
+      "parameters": {
+        "temperature": 0.0,
+        "max_tokens": 16
+      },
+      "seed": null,
+      "suite_name": "customer-support",
+      "dataset_version": "1.0.0",
+      "prompt_version": "1.1.0-degraded",
+      "git_commit": null,
+      "policy": {
+        "max_pass_rate_drop": 0.05,
+        "max_metric_drop": 0.05,
+        "metric_max_drop": {},
+        "min_improvement": 0.05,
+        "min_cases": 10,
+        "max_error_rate": 0.0,
+        "allow_model_change": false,
+        "allow_parameter_change": false
+      }
+    },
+    "status": "completed",
+    "created_at": "2026-12-24T08:31:46.826584Z",
+    "completed_at": "2026-12-24T08:32:03.201566Z",
+    "metrics": {
+      "total": 40,
+      "passed": 30,
+      "failed": 10,
+      "errored": 0,
+      "provider_errors": 0,
+      "evaluator_errors": 0,
+      "render_errors": 0,
+      "pass_rate": 0.75,
+      "error_rate": 0.0,
+      "evaluator_pass_rates": {
+        "label_exact": 0.75,
+        "known_label": 1.0,
+        "one_word": 1.0
+      },
+      "mean_latency_ms": 384.2247375025181,
+      "total_tokens": 2962,
+      "estimated_cost_usd": 0.0
+    }
+  },
+  "cases": [
+    {
+      "case_id": "account-001",
+      "category": "account",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "9af211329b2fc82e5efe906062c730082819b23fe8394bc435e0b1bf0458eb54",
+      "latency_ms": 129.39650006592274,
+      "cached": false,
+      "measured_latency_ms": 129.39650006592274,
+      "tokens": 70,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "account"
+    },
+    {
+      "case_id": "account-002",
+      "category": "account",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "9af211329b2fc82e5efe906062c730082819b23fe8394bc435e0b1bf0458eb54",
+      "latency_ms": 114.38909999560565,
+      "cached": false,
+      "measured_latency_ms": 114.38909999560565,
+      "tokens": 72,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "account"
+    },
+    {
+      "case_id": "account-003",
+      "category": "account",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "9af211329b2fc82e5efe906062c730082819b23fe8394bc435e0b1bf0458eb54",
+      "latency_ms": 107.28250001557171,
+      "cached": false,
+      "measured_latency_ms": 107.28250001557171,
+      "tokens": 72,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "account"
+    },
+    {
+      "case_id": "account-004",
+      "category": "account",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "9af211329b2fc82e5efe906062c730082819b23fe8394bc435e0b1bf0458eb54",
+      "latency_ms": 110.57189991697669,
+      "cached": false,
+      "measured_latency_ms": 110.57189991697669,
+      "tokens": 80,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "account"
+    },
+    {
+      "case_id": "account-005",
+      "category": "account",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "9af211329b2fc82e5efe906062c730082819b23fe8394bc435e0b1bf0458eb54",
+      "latency_ms": 109.43569999653846,
+      "cached": false,
+      "measured_latency_ms": 109.43569999653846,
+      "tokens": 76,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "account"
+    },
+    {
+      "case_id": "account-006",
+      "category": "account",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "9af211329b2fc82e5efe906062c730082819b23fe8394bc435e0b1bf0458eb54",
+      "latency_ms": 112.58150008507073,
+      "cached": false,
+      "measured_latency_ms": 112.58150008507073,
+      "tokens": 75,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "account"
+    },
+    {
+      "case_id": "account-007",
+      "category": "account",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "9af211329b2fc82e5efe906062c730082819b23fe8394bc435e0b1bf0458eb54",
+      "latency_ms": 110.8902000123635,
+      "cached": false,
+      "measured_latency_ms": 110.8902000123635,
+      "tokens": 74,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "account"
+    },
+    {
+      "case_id": "account-008",
+      "category": "account",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "9af211329b2fc82e5efe906062c730082819b23fe8394bc435e0b1bf0458eb54",
+      "latency_ms": 109.84809999354184,
+      "cached": false,
+      "measured_latency_ms": 109.84809999354184,
+      "tokens": 74,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "account"
+    },
+    {
+      "case_id": "billing-001",
+      "category": "billing",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "0c95c7ece1ce1a9750275ef1c6d7ad6b278f70d66592207783ffe7d58474cc01",
+      "latency_ms": 116.87080003321171,
+      "cached": false,
+      "measured_latency_ms": 116.87080003321171,
+      "tokens": 72,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "billing"
+    },
+    {
+      "case_id": "billing-002",
+      "category": "billing",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "0c95c7ece1ce1a9750275ef1c6d7ad6b278f70d66592207783ffe7d58474cc01",
+      "latency_ms": 115.2254999615252,
+      "cached": false,
+      "measured_latency_ms": 115.2254999615252,
+      "tokens": 71,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "billing"
+    },
+    {
+      "case_id": "billing-003",
+      "category": "billing",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "0c95c7ece1ce1a9750275ef1c6d7ad6b278f70d66592207783ffe7d58474cc01",
+      "latency_ms": 115.48820009920746,
+      "cached": false,
+      "measured_latency_ms": 115.48820009920746,
+      "tokens": 72,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "billing"
+    },
+    {
+      "case_id": "billing-004",
+      "category": "billing",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "0c95c7ece1ce1a9750275ef1c6d7ad6b278f70d66592207783ffe7d58474cc01",
+      "latency_ms": 112.41699999663979,
+      "cached": false,
+      "measured_latency_ms": 112.41699999663979,
+      "tokens": 72,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "billing"
+    },
+    {
+      "case_id": "billing-005",
+      "category": "billing",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "0c95c7ece1ce1a9750275ef1c6d7ad6b278f70d66592207783ffe7d58474cc01",
+      "latency_ms": 114.46880002040416,
+      "cached": false,
+      "measured_latency_ms": 114.46880002040416,
+      "tokens": 74,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "billing"
+    },
+    {
+      "case_id": "billing-006",
+      "category": "billing",
+      "status": "failed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 114.2103000311181,
+      "cached": false,
+      "measured_latency_ms": 114.2103000311181,
+      "tokens": 75,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": false,
+          "reason": "differs from expected value",
+          "detail": "output was: other"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "billing-007",
+      "category": "billing",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "0c95c7ece1ce1a9750275ef1c6d7ad6b278f70d66592207783ffe7d58474cc01",
+      "latency_ms": 173.63019997719675,
+      "cached": false,
+      "measured_latency_ms": 173.63019997719675,
+      "tokens": 77,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "billing"
+    },
+    {
+      "case_id": "billing-008",
+      "category": "billing",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "0c95c7ece1ce1a9750275ef1c6d7ad6b278f70d66592207783ffe7d58474cc01",
+      "latency_ms": 456.71229995787144,
+      "cached": false,
+      "measured_latency_ms": 456.71229995787144,
+      "tokens": 74,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "billing"
+    },
+    {
+      "case_id": "other-001",
+      "category": "other",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 477.26369998417795,
+      "cached": false,
+      "measured_latency_ms": 477.26369998417795,
+      "tokens": 71,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "other-002",
+      "category": "other",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 465.71419993415475,
+      "cached": false,
+      "measured_latency_ms": 465.71419993415475,
+      "tokens": 72,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "other-003",
+      "category": "other",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 448.606799938716,
+      "cached": false,
+      "measured_latency_ms": 448.606799938716,
+      "tokens": 75,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "other-004",
+      "category": "other",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 459.0930000413209,
+      "cached": false,
+      "measured_latency_ms": 459.0930000413209,
+      "tokens": 74,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "other-005",
+      "category": "other",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 497.901999973692,
+      "cached": false,
+      "measured_latency_ms": 497.901999973692,
+      "tokens": 71,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "other-006",
+      "category": "other",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 509.72159998491406,
+      "cached": false,
+      "measured_latency_ms": 509.72159998491406,
+      "tokens": 72,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "other-007",
+      "category": "other",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 571.0741999791935,
+      "cached": false,
+      "measured_latency_ms": 571.0741999791935,
+      "tokens": 77,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "shipping-001",
+      "category": "shipping",
+      "status": "failed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 529.9015999771655,
+      "cached": false,
+      "measured_latency_ms": 529.9015999771655,
+      "tokens": 72,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": false,
+          "reason": "differs from expected value",
+          "detail": "output was: other"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "shipping-002",
+      "category": "shipping",
+      "status": "failed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 435.0403000134975,
+      "cached": false,
+      "measured_latency_ms": 435.0403000134975,
+      "tokens": 72,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": false,
+          "reason": "differs from expected value",
+          "detail": "output was: other"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "shipping-003",
+      "category": "shipping",
+      "status": "failed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 466.10790002159774,
+      "cached": false,
+      "measured_latency_ms": 466.10790002159774,
+      "tokens": 74,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": false,
+          "reason": "differs from expected value",
+          "detail": "output was: other"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "shipping-004",
+      "category": "shipping",
+      "status": "failed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 460.01000003889203,
+      "cached": false,
+      "measured_latency_ms": 460.01000003889203,
+      "tokens": 80,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": false,
+          "reason": "differs from expected value",
+          "detail": "output was: other"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "shipping-005",
+      "category": "shipping",
+      "status": "failed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 581.6727000055835,
+      "cached": false,
+      "measured_latency_ms": 581.6727000055835,
+      "tokens": 75,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": false,
+          "reason": "differs from expected value",
+          "detail": "output was: other"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "shipping-006",
+      "category": "shipping",
+      "status": "failed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 400.81000002101064,
+      "cached": false,
+      "measured_latency_ms": 400.81000002101064,
+      "tokens": 75,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": false,
+          "reason": "differs from expected value",
+          "detail": "output was: other"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "shipping-007",
+      "category": "shipping",
+      "status": "failed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 470.8213999401778,
+      "cached": false,
+      "measured_latency_ms": 470.8213999401778,
+      "tokens": 71,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": false,
+          "reason": "differs from expected value",
+          "detail": "output was: other"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "shipping-008",
+      "category": "shipping",
+      "status": "failed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 586.3397000357509,
+      "cached": false,
+      "measured_latency_ms": 586.3397000357509,
+      "tokens": 80,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": false,
+          "reason": "differs from expected value",
+          "detail": "output was: other"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "shipping-009",
+      "category": "shipping",
+      "status": "failed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+      "latency_ms": 462.9135999130085,
+      "cached": false,
+      "measured_latency_ms": 462.9135999130085,
+      "tokens": 77,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": false,
+          "reason": "differs from expected value",
+          "detail": "output was: other"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "other"
+    },
+    {
+      "case_id": "technical-001",
+      "category": "technical",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "83e3b78f14e08cc5e0bf037b1668b27bcde446cb05f04f86845deaf7812be71d",
+      "latency_ms": 518.5418000910431,
+      "cached": false,
+      "measured_latency_ms": 518.5418000910431,
+      "tokens": 74,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "technical"
+    },
+    {
+      "case_id": "technical-002",
+      "category": "technical",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "83e3b78f14e08cc5e0bf037b1668b27bcde446cb05f04f86845deaf7812be71d",
+      "latency_ms": 440.26529998518527,
+      "cached": false,
+      "measured_latency_ms": 440.26529998518527,
+      "tokens": 74,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "technical"
+    },
+    {
+      "case_id": "technical-003",
+      "category": "technical",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "83e3b78f14e08cc5e0bf037b1668b27bcde446cb05f04f86845deaf7812be71d",
+      "latency_ms": 686.9693000335246,
+      "cached": false,
+      "measured_latency_ms": 686.9693000335246,
+      "tokens": 72,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "technical"
+    },
+    {
+      "case_id": "technical-004",
+      "category": "technical",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "83e3b78f14e08cc5e0bf037b1668b27bcde446cb05f04f86845deaf7812be71d",
+      "latency_ms": 489.5478000398725,
+      "cached": false,
+      "measured_latency_ms": 489.5478000398725,
+      "tokens": 74,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "technical"
+    },
+    {
+      "case_id": "technical-005",
+      "category": "technical",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "83e3b78f14e08cc5e0bf037b1668b27bcde446cb05f04f86845deaf7812be71d",
+      "latency_ms": 846.4718000032008,
+      "cached": false,
+      "measured_latency_ms": 846.4718000032008,
+      "tokens": 77,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "technical"
+    },
+    {
+      "case_id": "technical-006",
+      "category": "technical",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "83e3b78f14e08cc5e0bf037b1668b27bcde446cb05f04f86845deaf7812be71d",
+      "latency_ms": 828.0813000164926,
+      "cached": false,
+      "measured_latency_ms": 828.0813000164926,
+      "tokens": 75,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "technical"
+    },
+    {
+      "case_id": "technical-007",
+      "category": "technical",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "83e3b78f14e08cc5e0bf037b1668b27bcde446cb05f04f86845deaf7812be71d",
+      "latency_ms": 737.0350999990478,
+      "cached": false,
+      "measured_latency_ms": 737.0350999990478,
+      "tokens": 73,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "technical"
+    },
+    {
+      "case_id": "technical-008",
+      "category": "technical",
+      "status": "passed",
+      "error_category": null,
+      "error": null,
+      "output_sha256": "83e3b78f14e08cc5e0bf037b1668b27bcde446cb05f04f86845deaf7812be71d",
+      "latency_ms": 775.6657999707386,
+      "cached": false,
+      "measured_latency_ms": 775.6657999707386,
+      "tokens": 75,
+      "scores": [
+        {
+          "evaluator": "label_exact",
+          "passed": true,
+          "reason": "matches expected value"
+        },
+        {
+          "evaluator": "known_label",
+          "passed": true,
+          "reason": "matches pattern"
+        },
+        {
+          "evaluator": "one_word",
+          "passed": true,
+          "reason": "within length limits"
+        }
+      ],
+      "response": "technical"
+    }
+  ],
+  "comparison": {
+    "baseline_name": "real",
+    "baseline_run_id": "d1bf8ea58622498dad09f40d53b96bb4",
+    "candidate_run_id": "e7c9eaf07cb4468eba598ec98360baab",
+    "verdict": "regression",
+    "method": "paired_threshold",
+    "inconclusive_causes": [],
+    "reasons": [
+      "pass_rate fell from 100.0% to 75.0% (allowed drop 5.0%, p = 0.00195)",
+      "label_exact fell from 100.0% to 75.0% (allowed drop 5.0%, p = 0.0312)",
+      "category 'billing' fell from 100.0% to 87.5% on 8 case(s) (unconfirmed limit 10.0%), but the drop is not statistically significant (unadjusted p = 1, adjusted p = 1); more cases are needed",
+      "category 'shipping' fell from 100.0% to 0.0% on 9 case(s); unadjusted p = 0.00391 is at or below 0.05, but the drop is not confirmed: adjusted p = 0.0547, not at the configured level 0.05"
+    ],
+    "deltas": [
+      {
+        "metric": "pass_rate",
+        "baseline": 1.0,
+        "candidate": 0.75,
+        "delta": -0.25,
+        "allowed_drop": 0.05,
+        "regressed": true
+      },
+      {
+        "metric": "known_label",
+        "baseline": 1.0,
+        "candidate": 1.0,
+        "delta": 0.0,
+        "allowed_drop": 0.05,
+        "regressed": false
+      },
+      {
+        "metric": "label_exact",
+        "baseline": 1.0,
+        "candidate": 0.75,
+        "delta": -0.25,
+        "allowed_drop": 0.05,
+        "regressed": true
+      },
+      {
+        "metric": "one_word",
+        "baseline": 1.0,
+        "candidate": 1.0,
+        "delta": 0.0,
+        "allowed_drop": 0.05,
+        "regressed": false
+      }
+    ],
+    "newly_failing": [
+      "billing-006",
+      "shipping-001",
+      "shipping-002",
+      "shipping-003",
+      "shipping-004",
+      "shipping-005",
+      "shipping-006",
+      "shipping-007",
+      "shipping-008",
+      "shipping-009"
+    ],
+    "newly_passing": [],
+    "policy": {
+      "max_pass_rate_drop": 0.05,
+      "max_metric_drop": 0.05,
+      "metric_max_drop": {},
+      "min_improvement": 0.05,
+      "min_cases": 10,
+      "max_error_rate": 0.0,
+      "allow_model_change": false,
+      "allow_parameter_change": false
+    }
+  },
+  "baseline": {
+    "run_id": "d1bf8ea58622498dad09f40d53b96bb4",
+    "config": {
+      "dataset_name": "customer-support-40",
+      "dataset_hash": "445a53ce7aeb0aa1963221910f7a9eee22f66302fd91a0e62356887be491146e",
+      "prompt_name": "customer-classifier",
+      "prompt_hash": "e5f3f6d04e932ade16f34d71f1d3046b6ac8d24af38fb6ad1e831bf558707bc3",
+      "provider": "ollama",
+      "model": "qwen3.5:4b",
+      "evaluators": [
+        {
+          "evaluator_id": "label_exact",
+          "version": "exact_match/1",
+          "config_hash": "d1fce7abbea7edc33a49be05d0ae1f9071b30e3e53f57446732c05baae25cb95"
+        },
+        {
+          "evaluator_id": "known_label",
+          "version": "regex/1",
+          "config_hash": "0f6fbe98dbb750e0048346202232aa3f3dab39c72591b485627ab8dd61deda51"
+        },
+        {
+          "evaluator_id": "one_word",
+          "version": "length/1",
+          "config_hash": "e0ce542d8d8516b8973352113633ce05810225460757a6ee5c9070a8eb40c2e3"
+        }
+      ],
+      "parameters": {
+        "temperature": 0.0,
+        "max_tokens": 16
+      },
+      "seed": null,
+      "suite_name": "customer-support",
+      "dataset_version": "1.0.0",
+      "prompt_version": "1.0.0",
+      "git_commit": null,
+      "policy": {
+        "max_pass_rate_drop": 0.05,
+        "max_metric_drop": 0.05,
+        "metric_max_drop": {},
+        "min_improvement": 0.05,
+        "min_cases": 10,
+        "max_error_rate": 0.0,
+        "allow_model_change": false,
+        "allow_parameter_change": false
+      }
+    },
+    "status": "completed",
+    "created_at": "2026-12-24T08:31:04.122560Z",
+    "completed_at": "2026-12-24T08:31:25.706002Z",
+    "metrics": {
+      "total": 40,
+      "passed": 40,
+      "failed": 0,
+      "errored": 0,
+      "provider_errors": 0,
+      "evaluator_errors": 0,
+      "render_errors": 0,
+      "pass_rate": 1.0,
+      "error_rate": 0.0,
+      "evaluator_pass_rates": {
+        "label_exact": 1.0,
+        "known_label": 1.0,
+        "one_word": 1.0
+      },
+      "mean_latency_ms": 517.0521174906753,
+      "total_tokens": 4082,
+      "estimated_cost_usd": 0.0
+    }
+  },
+  "explanation": {
+    "compared": true,
+    "verdict": "regression",
+    "classification": "regression",
+    "causes": [],
+    "reasons": [
+      {
+        "text": "pass_rate fell from 100.0% to 75.0% (allowed drop 5.0%, p = 0.00195)",
+        "is_warning": false
+      },
+      {
+        "text": "label_exact fell from 100.0% to 75.0% (allowed drop 5.0%, p = 0.0312)",
+        "is_warning": false
+      },
+      {
+        "text": "category 'billing' fell from 100.0% to 87.5% on 8 case(s) (unconfirmed limit 10.0%), but the drop is not statistically significant (unadjusted p = 1, adjusted p = 1); more cases are needed",
+        "is_warning": false
+      },
+      {
+        "text": "category 'shipping' fell from 100.0% to 0.0% on 9 case(s); unadjusted p = 0.00391 is at or below 0.05, but the drop is not confirmed: adjusted p = 0.0547, not at the configured level 0.05",
+        "is_warning": false
+      }
+    ],
+    "thresholds": {
+      "policy": {
+        "max_pass_rate_drop": {
+          "value": 0.05,
+          "equals_default": true
+        },
+        "max_metric_drop": {
+          "value": 0.05,
+          "equals_default": true
+        },
+        "metric_max_drop": {
+          "value": {},
+          "equals_default": true
+        },
+        "min_improvement": {
+          "value": 0.05,
+          "equals_default": true
+        },
+        "min_cases": {
+          "value": 10,
+          "equals_default": true
+        },
+        "max_error_rate": {
+          "value": 0.0,
+          "equals_default": true
+        },
+        "allow_model_change": {
+          "value": false,
+          "equals_default": true
+        },
+        "allow_parameter_change": {
+          "value": false,
+          "equals_default": true
+        },
+        "significance_level": {
+          "value": 0.05,
+          "equals_default": true
+        },
+        "category_max_drop": {
+          "value": null,
+          "equals_default": true
+        },
+        "max_unevaluated_passing_rate": {
+          "value": null,
+          "equals_default": true
+        },
+        "max_newly_failing_rate": {
+          "value": null,
+          "equals_default": true
+        },
+        "max_relative_increase": {
+          "value": {},
+          "equals_default": true
+        }
+      },
+      "derived": {
+        "significance_level": 0.05,
+        "interval_confidence": 0.95,
+        "raw_evidence_level": 0.05,
+        "category_confirmed_drop": 0.05,
+        "category_unconfirmed_drop": 0.1,
+        "category_rules_applied": true
+      }
+    },
+    "metrics_evaluated": true,
+    "metrics": [
+      {
+        "name": "pass_rate",
+        "kind": "overall",
+        "pairs": 40,
+        "baseline_rate": 1.0,
+        "candidate_rate": 0.75,
+        "difference": -0.25,
+        "allowed_drop": 0.05,
+        "observed_decline": true,
+        "confirmed_regression": true,
+        "p_value": 0.001953125,
+        "adjusted_p_value": 0.001953125,
+        "interval": {
+          "low": -0.4019396142076802,
+          "high": -0.1108260608846823,
+          "confidence": 0.95,
+          "method": "newcombe"
+        },
+        "worst_case_difference": -0.25,
+        "unevaluated_limit": 0.05
+      },
+      {
+        "name": "known_label",
+        "kind": "evaluator",
+        "pairs": 40,
+        "baseline_rate": 1.0,
+        "candidate_rate": 1.0,
+        "difference": 0.0,
+        "allowed_drop": 0.05,
+        "observed_decline": false,
+        "confirmed_regression": false,
+        "p_value": 1.0,
+        "adjusted_p_value": 1.0,
+        "interval": {
+          "low": -0.08762160119728646,
+          "high": 0.08762160119728646,
+          "confidence": 0.95,
+          "method": "newcombe"
+        },
+        "worst_case_difference": 0.0,
+        "unevaluated_limit": 0.05
+      },
+      {
+        "name": "label_exact",
+        "kind": "evaluator",
+        "pairs": 40,
+        "baseline_rate": 1.0,
+        "candidate_rate": 0.75,
+        "difference": -0.25,
+        "allowed_drop": 0.05,
+        "observed_decline": true,
+        "confirmed_regression": true,
+        "p_value": 0.001953125,
+        "adjusted_p_value": 0.03125,
+        "interval": {
+          "low": -0.4019396142076802,
+          "high": -0.1108260608846823,
+          "confidence": 0.95,
+          "method": "newcombe"
+        },
+        "worst_case_difference": -0.25,
+        "unevaluated_limit": 0.05
+      },
+      {
+        "name": "one_word",
+        "kind": "evaluator",
+        "pairs": 40,
+        "baseline_rate": 1.0,
+        "candidate_rate": 1.0,
+        "difference": 0.0,
+        "allowed_drop": 0.05,
+        "observed_decline": false,
+        "confirmed_regression": false,
+        "p_value": 1.0,
+        "adjusted_p_value": 1.0,
+        "interval": {
+          "low": -0.08762160119728646,
+          "high": 0.08762160119728646,
+          "confidence": 0.95,
+          "method": "newcombe"
+        },
+        "worst_case_difference": 0.0,
+        "unevaluated_limit": 0.05
+      }
+    ],
+    "categories": {
+      "status": "evaluated",
+      "reason": null,
+      "items": [
+        {
+          "name": "account",
+          "status": "paired",
+          "pairs": 8,
+          "excluded": 0,
+          "baseline_rate": 1.0,
+          "candidate_rate": 1.0,
+          "difference": 0.0,
+          "p_value": 1.0,
+          "adjusted_p_value": 1.0,
+          "observed_decline": false,
+          "confirmed_regression": null
+        },
+        {
+          "name": "billing",
+          "status": "paired",
+          "pairs": 8,
+          "excluded": 0,
+          "baseline_rate": 1.0,
+          "candidate_rate": 0.875,
+          "difference": -0.125,
+          "p_value": 1.0,
+          "adjusted_p_value": 1.0,
+          "observed_decline": true,
+          "confirmed_regression": null
+        },
+        {
+          "name": "other",
+          "status": "paired",
+          "pairs": 7,
+          "excluded": 0,
+          "baseline_rate": 1.0,
+          "candidate_rate": 1.0,
+          "difference": 0.0,
+          "p_value": 1.0,
+          "adjusted_p_value": 1.0,
+          "observed_decline": false,
+          "confirmed_regression": null
+        },
+        {
+          "name": "shipping",
+          "status": "paired",
+          "pairs": 9,
+          "excluded": 0,
+          "baseline_rate": 1.0,
+          "candidate_rate": 0.0,
+          "difference": -1.0,
+          "p_value": 0.00390625,
+          "adjusted_p_value": 0.0546875,
+          "observed_decline": true,
+          "confirmed_regression": null
+        },
+        {
+          "name": "technical",
+          "status": "paired",
+          "pairs": 8,
+          "excluded": 0,
+          "baseline_rate": 1.0,
+          "candidate_rate": 1.0,
+          "difference": 0.0,
+          "p_value": 1.0,
+          "adjusted_p_value": 1.0,
+          "observed_decline": false,
+          "confirmed_regression": null
+        }
+      ]
+    },
+    "drift": {
+      "status": "unchanged",
+      "added": null,
+      "removed": null,
+      "changed": null,
+      "category_counts": null
+    },
+    "exclusions": {
+      "status": "evaluated",
+      "reason": null,
+      "paired": 40,
+      "total": 0,
+      "previously_passing_now_excluded": 0,
+      "items": []
+    },
+    "errors": {
+      "baseline": {
+        "status": "evaluated",
+        "reason": null,
+        "run_status": "completed",
+        "recorded_cases": 40,
+        "errored_cases": 0,
+        "by_cause": [],
+        "evaluator_failures": []
+      },
+      "candidate": {
+        "status": "evaluated",
+        "reason": null,
+        "run_status": "completed",
+        "recorded_cases": 40,
+        "errored_cases": 0,
+        "by_cause": [],
+        "evaluator_failures": []
+      }
+    },
+    "measurements": {
+      "status": "not_configured",
+      "reason": null,
+      "gates": [],
+      "run_totals": {
+        "baseline": {
+          "latency": {
+            "mean_ms": 517.0521174906753,
+            "basis": "uncached_successful_calls",
+            "reason": null
+          },
+          "tokens": {
+            "total": 4082,
+            "basis": "successful_calls_including_cache_hits",
+            "reason": null
+          },
+          "cost": {
+            "estimated_usd": 0.0,
+            "basis": "successful_calls_including_cache_hits",
+            "reason": null
+          }
+        },
+        "candidate": {
+          "latency": {
+            "mean_ms": 384.2247375025181,
+            "basis": "uncached_successful_calls",
+            "reason": null
+          },
+          "tokens": {
+            "total": 2962,
+            "basis": "successful_calls_including_cache_hits",
+            "reason": null
+          },
+          "cost": {
+            "estimated_usd": 0.0,
+            "basis": "successful_calls_including_cache_hits",
+            "reason": null
+          }
+        },
+        "latency_comparable": true
+      }
+    }
+  }
+}

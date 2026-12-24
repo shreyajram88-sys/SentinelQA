@@ -4,10 +4,15 @@ SentinelQA answers one question: *did this prompt change make the answers worse?
 needs two things. It must notice real damage, and it must not raise an alarm, or claim success,
 without evidence. This page tests both, first on a scripted model and then on two real ones.
 
+**In short:** cutting one category from a prompt made a real local model fail 10 of 40 questions it had
+answered correctly before. SentinelQA confirmed the regression (p = 0.00195). On a smaller set of 16
+questions it had seen the same damage and declined to call it proven.
+
 ## The task
 
 A model reads a customer message and replies with one category: billing, technical, account, shipping
-or other. The [dataset](../datasets/golden/customer_support.json) has 16 messages with known answers.
+or other. The first three experiments use a [dataset](../datasets/golden/customer_support.json) of 16
+messages with known answers, and the last uses [40](../datasets/golden/customer_support_40.json).
 There are two prompts:
 
 - the [good prompt](../prompts/customer_classifier/baseline.json) explains every category;
@@ -75,14 +80,39 @@ answers, no errors.
 - **The scripted model overstated the damage.** It lost 11 cases to the same prompt change. The real
   model lost only 3, because it knows what a refund is without being told.
 
+## Experiment 4: enough questions to decide
+
+Experiment 3 ended with "more cases are needed", so I added 24 questions, for 40 in total. Nine are
+about shipping: three from before and six new. The questions and the plan were committed (`41de1b0`)
+**before** the model saw them, with the promise to publish the result either way. The model, prompts,
+settings and policy stayed the same: 120 answers, no errors.
+
+| Run | Correct | Compared with the first run |
+|---|---|---|
+| Good prompt | 40 of 40 (100.0%) | |
+| Good prompt, run again | 40 of 40 (100.0%) | PASS, no case changed outcome |
+| Degraded prompt | 30 of 40 (75.0%) | **REGRESSION**, exit code 1 (p = 0.00195) |
+
+- **The regression is confirmed on a real model.** The 95% interval for the change is -40.2 to -11.1
+  points. See the [report](sample_report/real_model_regression.html) (download it to view the page) or
+  its [JSON](sample_report/real_model_regression.json).
+- **All nine shipping questions failed**, each answered "other". The tenth failure is a billing
+  question, "Can I pay by bank transfer instead of card?", also answered "other".
+- **It is not the earlier result counted twice.** A check I added afterwards, on the 24 new questions
+  alone: 7 newly failed and none newly passed (p = 0.016).
+- **Shipping on its own stays just short of confirmed.** After correcting for testing five categories,
+  its p is 0.0547, above the 0.05 limit, even though every shipping question failed. The verdict rests
+  on the overall pass rate.
+
 ## What this does and does not show
 
-- It shows that the detector confirms a large, known degradation on a scripted model, and flags a
-  smaller one on a real model without overstating it.
-- It does not show a **statistically confirmed** regression on a real model. That needs more cases,
-  above all in the affected category.
+- It shows that SentinelQA confirms a known degradation on a real model when there are enough
+  questions, and says so when there are not.
+- The damage was deliberate and large. How well it finds subtle, accidental changes is not measured here.
+- The 40 questions are hand-written, and shipping has the most cases on purpose. The 25-point drop
+  describes this set, not what real customers would see.
 - Each real model was tried on one computer, on one day, with one pair of prompts.
-- 16 hand-written cases are few. An exact McNemar test needs at least 6 disagreements in one direction
-  to reach p < 0.05, so small drops cannot be confirmed on this dataset.
+- An exact McNemar test needs at least 6 disagreements in one direction to reach p < 0.05, so small
+  drops need far more questions than this.
 
 How verdicts are decided is in the [methodology](evaluation_methodology.md).
