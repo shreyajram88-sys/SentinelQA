@@ -133,17 +133,12 @@ The CLI calls shared services, which combine immutable domain models, determinis
 
 - Python 3.13, Pydantic and Pydantic Settings (domain models, strict loading, configuration).
 - SQLAlchemy and Alembic (storage and migrations), with SQLite by default.
-- SciPy (the exact McNemar test and the bootstrap), and Tenacity (provider retries).
+- NumPy (bootstrap resampling; the other statistics use the standard library), and Tenacity (provider retries).
 - FastAPI and Uvicorn, for the `/health` endpoint only.
 - The Groq SDK, for the optional Groq provider. No test or workflow calls Groq.
 - Development: pytest and pytest-cov, httpx (tests), Ruff and mypy.
 
-**Optional or reserved for future development (no current feature depends on them)**
-
-- Streamlit and Plotly are for the planned dashboard, which does not exist. They are in `requirements-optional.txt`.
-- sentence-transformers and DeepEval are for the planned semantic checks and optional judge, which do not exist. They are in `requirements-optional.txt`.
-
-The mock-provider workflows need no API key and no optional package.
+The mock-provider workflows need no API key.
 
 ## Repository structure
 
@@ -189,7 +184,7 @@ Cost is reported only if you supply prices.
 ## Security practices
 
 - **Secrets.** Keep `.env` local: it is excluded from Git and from the Docker build context. Use a secret store in deployment. The Groq key is held as a secret value in settings, and provider errors are sanitized so that they do not carry request content. That is not a guarantee that a key can never reach a log, so do not log settings or requests yourself.
-- **No PII protection.** PII detection and redaction are not implemented. No setting enables it, and the placeholder modules under `src/sentinelqa/security/` provide no protection.
+- **No PII protection.** PII detection and redaction are not implemented. No setting enables it.
 - **Stored data.** Datasets and prompts are stored in the database in plaintext, and the database is not encrypted. What is stored and what appears in reports is set out in the [privacy section of the methodology](docs/evaluation_methodology.md#privacy). Keep sensitive data out of datasets and prompts.
 - Review third-party dependencies before production use.
 
@@ -204,6 +199,5 @@ SentinelQA runs deterministic evaluations, stores them, compares a run with a ba
 - No dashboard, and the API offers only a health check.
 - The demo uses a scripted mock, not a language model.
 - The Groq adapter is tested only against a fake client.
-- The Docker image has never been built, so it is untested. The `tests` workflow, which has a `test` job and a `wheel` job, runs on pushes and pull requests, and the `evaluation-foundation` workflow runs on pull requests only, not after a merge. Its regression gate covers two prompts with the mock provider, so it says nothing about a real model. It was shown to pass and to fail on pull requests; see the [CI gate guide](docs/ci_gates.md).
-- The `wheel` job, which builds the wheel and verifies it in a clean environment, has not yet run on GitHub Actions. The check has been run locally on Windows only, and its Linux behavior is unverified.
+- The Docker image is built and smoke-tested on GitHub Actions only; it is not published or deployed anywhere. The `tests` workflow, which has `test`, `wheel` and `docker` jobs, runs on pushes and pull requests, and the `evaluation-foundation` workflow runs on pull requests only, not after a merge. Its regression gate covers two prompts with the mock provider, so it says nothing about a real model. It was shown to pass and to fail on pull requests; see the [CI gate guide](docs/ci_gates.md).
 - The demo runs from a source checkout only. The Docker image is the API server and deliberately leaves out datasets, prompts and suites.

@@ -13,7 +13,7 @@ language model: see [What the gates prove](#what-the-gates-prove-and-do-not-prov
 
 | Workflow | File | Runs on | What it does |
 |---|---|---|---|
-| `tests` | `.github/workflows/tests.yml` | Every push and every pull request | Two parallel jobs. `test` installs `requirements-dev.txt` with `constraints.txt` and the package, then runs `pip check`, ruff, the format check, mypy, `db upgrade`, `alembic check` and pytest with coverage. `wheel` builds the wheel and verifies it in a clean environment ([below](#the-wheel-job)) |
+| `tests` | `.github/workflows/tests.yml` | Every push and every pull request | Three parallel jobs. `test` installs `requirements-dev.txt` with `constraints.txt` and the package, then runs `pip check`, ruff, the format check, mypy, `db upgrade`, `alembic check` and pytest with coverage. `wheel` builds the wheel and verifies it in a clean environment ([below](#the-wheel-job)). `docker` builds the production image and runs `scripts/verify_docker.sh` on it ([below](#the-docker-job)) |
 | `evaluation-foundation` | `.github/workflows/evaluation.yml` | A pull request that changes one of the paths below, and a manual start (`workflow_dispatch`) | Runs the `self-test` job and the `gate` jobs |
 
 The evaluation workflow starts on a pull request only when it changes at least one of these paths:
@@ -58,7 +58,7 @@ A manual start runs `self-test` only: the `gate` job has the condition
   hashes, so a package can still change if its pin is edited or a build is replaced upstream.
 - The workflow token has `contents: read` and nothing else. The workflow sets `PROVIDER: mock` and
   `STORE_RESPONSE_CONTENT: "false"` for every job.
-- `evaluation.yml` has no job timeout and no concurrency group. (The `wheel` job in `tests.yml` has a timeout: see [The wheel job](#the-wheel-job).)
+- `evaluation.yml` has no job timeout and no concurrency group. (The `wheel` and `docker` jobs in `tests.yml` have timeouts.)
 
 ### What a passing `self-test` shows
 
@@ -78,7 +78,13 @@ The `tests` workflow has a second job, `wheel`, next to `test`. It is not an eva
 - It uses the workflow's read-only token (`contents: read`), no secrets and the offline mock provider. It makes no model call. It needs the package index.
 - `tests/unit/test_wheel_workflow.py` checks these properties in the workflow file. It cannot show that the job passes.
 
-**Status:** this job has been configured but has **not yet run on GitHub Actions**. The wheel check has been run locally on Windows only. Its Linux behavior and duration are unmeasured.
+**Status:** this job has passed on GitHub Actions, and the same check has passed locally on Windows.
+
+### The docker job
+
+The `docker` job in `tests.yml` builds the production `Dockerfile` and runs `scripts/verify_docker.sh` against the image. The script checks the user id, the image contents, a writable data volume, migrations, the `/health` endpoint, the exit code for invalid configuration, and that no secret is in the image metadata. It installs nothing on the runner, uses no secret, and does not push the image anywhere.
+
+**Status:** this job has passed on GitHub Actions. It cannot be run without Docker, so it has not been run locally.
 
 ## What the gates prove, and do not prove
 
@@ -405,7 +411,6 @@ them as arguments), extend `tests/regression/test_prompt_gate.py`, and update th
 
 ## What was not verified
 
-- The `wheel` job of the `tests` workflow: it has not yet run on GitHub Actions. The wheel check has been run locally on Windows only, and its Linux behavior and duration are unmeasured.
 - How GitHub displays the job summary, the annotations and the artifact list.
 - Branch protection and required-check settings.
 - The comparison of trusted inputs on GitHub's merge checkout (tested locally with git, not seen in
