@@ -25,8 +25,16 @@ from sentinelqa.core.exceptions import (
 from sentinelqa.domain.evaluation import Comparison, RunMetrics
 from sentinelqa.domain.generation import ProviderErrorKind
 from sentinelqa.domain.runs import CaseResult, CaseStatus, RunRecord, Verdict
+from sentinelqa.gate import render_summary, run_gate
 from sentinelqa.storage.database import create_database_engine, upgrade_database
-from sentinelqa.workflows import evaluate, open_services, run_demo, write_reports
+from sentinelqa.workflows import (
+    STARTER_FILES,
+    create_starter,
+    evaluate,
+    open_services,
+    run_demo,
+    write_reports,
+)
 
 _EXIT = {Verdict.PASS: 0, Verdict.IMPROVEMENT: 0, Verdict.REGRESSION: 1}
 DEMO_DATABASE = "sqlite:///./data/demo.db"
@@ -47,6 +55,9 @@ def _parser() -> argparse.ArgumentParser:
         "upgrade", help="apply migrations"
     )
 
+    init = commands.add_parser("init", help="create a starter dataset, prompt and suite")
+    init.add_argument("directory", type=Path, nargs="?", default=Path("."))
+
     run = commands.add_parser("run", help="evaluate a prompt against a dataset")
     for name in ("dataset", "prompt", "suite"):
         run.add_argument(f"--{name}", type=Path, required=True)
@@ -61,8 +72,16 @@ def _parser() -> argparse.ArgumentParser:
     compare.add_argument("--baseline", required=True)
     compare.add_argument("--report-dir", type=Path, default=Path("reports"))
 
+    gate = commands.add_parser("gate", help="compare a prompt with its version in Git")
+    gate.add_argument("--base-ref", required=True, help="Git revision to compare with")
+    for name in ("dataset", "prompt", "suite"):
+        gate.add_argument(f"--{name}", type=Path, required=True)
+    gate.add_argument("--provider", choices=("mock", "groq"), help="default: PROVIDER setting")
+    gate.add_argument("--report-dir", type=Path, default=Path("reports/gate"))
+    gate.add_argument("--summary", type=Path, help="append a Markdown summary to this file")
+
     demo = commands.add_parser("demo", help="run the offline regression demonstration")
-    demo.add_argument("--root", type=Path, default=Path("."), help="project directory")
+    demo.add_argument("--root", type=Path, help="read the inputs from this source checkout")
     demo.add_argument("--report-dir", type=Path, default=Path("reports/demo"))
     return parser
 
@@ -70,7 +89,11 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
     try:
+        if arguments.command == "init":
+            return _init(arguments.directory)
         settings = get_settings()
+        if arguments.command == "gate":
+            return _gate(arguments, settings)
         if arguments.command == "db":
             engine = create_database_engine(settings)
             upgrade_database(engine)
@@ -138,6 +161,51 @@ def _evaluate(arguments: argparse.Namespace, settings: Settings) -> int:
         return code
     finally:
         services.close()
+
+
+def _init(directory: Path) -> int:
+    for path in create_starter(directory):
+        print(f"created {path}")
+    inputs = " ".join(f"--{Path(name).stem} {path}" for name, path in STARTER_FILES.items())
+    print("\nThe files are a small working example for the offline mock provider. Next, run")
+    if directory != Path("."):
+        print(f"  cd {directory}")
+    print(f"  sentinelqa run {inputs} --set-baseline main")
+    print("then edit evals/prompt.json and compare the change:")
+    print(f"  sentinelqa run {inputs} --baseline main")
+    print("Runs are stored in data/ and reports in reports/. Keep both out of Git.")
+    return 0
+
+
+def _gate(arguments: argparse.Namespace, settings: Settings) -> int:
+    result = run_gate(
+        settings,
+        base_ref=arguments.base_ref,
+        dataset=arguments.dataset,
+        prompt=arguments.prompt,
+        suite=arguments.suite,
+        report_directory=arguments.report_dir,
+        provider=arguments.provider,
+        warn=lambda text: print(text, file=sys.stderr),
+    )
+    for label, side in (("base", result.base), ("candidate", result.candidate)):
+        if side:
+            print(f"{label} prompt")
+            _print_run(side.run, side.results, settings)
+            print(f"report: {side.report}")
+    if result.base is None:
+        print(f"The base revision has no {arguments.prompt}; nothing to compare.")
+        code = 0
+    elif result.comparison is None:
+        print("Cases of the base prompt did not execute, so nothing was compared.")
+        code = 2
+    else:
+        _print_comparison(result.comparison)
+        code = _exit_code(result.comparison.verdict)
+    if arguments.summary:
+        with arguments.summary.open("a", encoding="utf-8") as handle:
+            handle.write(render_summary(result, code))
+    return code
 
 
 def _require_unused(services: Services, name: str) -> None:

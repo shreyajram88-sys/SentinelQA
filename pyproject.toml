@@ -12,6 +12,9 @@ license = "MIT"
 authors = [{name = "SentinelQA contributors"}]
 dynamic = ["dependencies"]
 
+[project.scripts]
+sentinelqa = "sentinelqa.cli.commands:main"
+
 [tool.setuptools.dynamic]
 dependencies = {file = ["requirements.txt"]}
 
@@ -19,7 +22,7 @@ dependencies = {file = ["requirements.txt"]}
 where = ["src"]
 
 [tool.setuptools.package-data]
-sentinelqa = ["py.typed", "storage/migrations/script.py.mako", "reporting/templates/*"]
+sentinelqa = ["py.typed", "storage/migrations/script.py.mako", "reporting/templates/*", "examples/*.json"]
 
 [tool.ruff]
 target-version = "py313"
