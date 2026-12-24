@@ -324,7 +324,27 @@ results, how to run it locally and its trust model are in the [CI gate guide](ci
 datasets or prompts. It applies when a run is recorded: reports for a run recorded with storage
 on still include its text. The database is not encrypted and has no access control of its own,
 so protect the file with operating system permissions and keep sensitive or personal data out
-of datasets until redaction or encryption exists (planned, Phase 4).
+of datasets as far as you can.
+
+`REDACT_PII=true` replaces recognisable personal data with labels in dataset inputs, expected values,
+tags, metadata and descriptions, in prompt and system text, and in responses that are stored. It
+happens before the provider is called.
+
+| Label | What is replaced |
+|---|---|
+| `[EMAIL]` | Email addresses |
+| `[PHONE]` | Numbers starting with `+`, numbers written like `555-010-0199`, and any separate 10-digit number |
+| `[CARD]` | 13 to 19 digits with a valid card check digit |
+| `[IP]` | IPv4 addresses |
+
+- **It does not find names, postal addresses, identity numbers, IPv6 addresses or other free text.** It
+  lowers the risk and does not make data anonymous.
+- It can replace too much: a 10-digit order number looks like a phone number.
+- Case ids, categories, names, versions and JSON keys are not changed, because reports use them.
+- Runs, baselines and baseline files made before it was turned on keep their text.
+- Redacted inputs are different content. If anything was replaced, a comparison with a baseline made
+  without redaction is inconclusive, so save a new baseline.
+- When it is off, a run whose inputs match these patterns prints a warning with counts only.
 
 Hashes are not anonymisation. A response that is short or predictable, such as a label, can be
 recovered by hashing guesses, and content hashes reveal when two contents are identical.

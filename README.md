@@ -121,7 +121,7 @@ Cost is reported only if you supply prices.
 ## Known limitations
 
 - Reports show confidence intervals for the overall pass rate and for each evaluator, not for categories. Small datasets give weak statistical evidence.
-- Checks are deterministic: no LLM judge, hallucination, semantic or security checks, and no PII redaction.
+- Checks are deterministic: no LLM judge, hallucination, semantic or security checks. Personal data redaction works by pattern and does not find names or addresses.
 - No dashboard, and the API offers only a health check.
 - The demo uses a scripted mock, not a language model.
 - The Groq adapter is tested only against a fake client. The Ollama adapter has been run by hand on two local models; the automated tests use a simulated server.
@@ -144,7 +144,7 @@ Planned work is in the [roadmap](docs/development_roadmap.md) and the [requireme
 - [Architecture](docs/architecture.md): layers, packages and data flow.
 - [Requirements](docs/requirements.md): the target scope and the status of each item.
 - [Roadmap](docs/development_roadmap.md): phases and what is done.
-- [Security design](docs/security_design.md): the security and privacy principles. PII protection is planned, not implemented.
+- [Security design](docs/security_design.md): the security and privacy principles, and what they do not cover.
 
 ## Run the bundled example evaluation
 
@@ -197,6 +197,6 @@ Copy `.env.example` to `.env` and set only the values needed for your workflow. 
 ## Security practices
 
 - **Secrets.** Keep `.env` local: it is excluded from Git and from the Docker build context. Use a secret store in deployment. The Groq key is held as a secret value in settings, and provider errors are sanitized so that they do not carry request content. That is not a guarantee that a key can never reach a log, so do not log settings or requests yourself.
-- **No PII protection.** PII detection and redaction are not implemented. No setting enables it.
+- **Personal data.** `REDACT_PII=true` replaces email addresses, phone numbers, card numbers and IPv4 addresses with labels such as `[EMAIL]` before anything is sent to a model or stored. It is off by default; a run then warns if the inputs seem to contain any. It works by pattern: it does **not** find names, postal addresses or other free text, so it is not a guarantee of anonymity.
 - **Stored data.** Datasets and prompts are stored in the database in plaintext, and the database is not encrypted. What is stored and what appears in reports is set out in the [privacy section of the methodology](docs/evaluation_methodology.md#privacy). Keep sensitive data out of datasets and prompts.
 - Review third-party dependencies before production use.

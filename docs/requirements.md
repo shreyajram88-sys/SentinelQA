@@ -36,7 +36,7 @@ SentinelQA evaluates versions of prompts and LLM-powered applications against ve
 | 14 | Evaluation replay | Not started |
 | 15 | LLM observability and tracing | Not started; a structured logger exists |
 | 16 | Cost protection and API budgets | Partial: budgets and limits are enforced; no forecasting; the cost cap needs configured prices |
-| 17 | PII detection and redaction | Not started |
+| 17 | PII detection and redaction | Partial: by pattern, opt-in |
 
 ### Supporting capabilities
 
@@ -52,4 +52,4 @@ SentinelQA evaluates versions of prompts and LLM-powered applications against ve
 
 ## Constraints
 
-Mock and deterministic evaluation must work without API credentials. Groq is the primary hosted provider; no paid provider is required or used as a fallback. Model names and API budgets are configurable. PII controls, secret hygiene, and non-sensitive logging are design requirements. Secret hygiene and budgets are in place; PII redaction is not implemented, so keep sensitive data out of datasets and prompts (see the [methodology](evaluation_methodology.md#privacy)).
+Mock and deterministic evaluation must work without API credentials. Groq is the primary hosted provider; no paid provider is required or used as a fallback. Model names and API budgets are configurable. PII controls, secret hygiene, and non-sensitive logging are design requirements. Secret hygiene and budgets are in place; PII redaction is opt-in and finds only some kinds of data, so still keep sensitive data out of datasets and prompts (see the [methodology](evaluation_methodology.md#privacy)).

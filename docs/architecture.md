@@ -61,7 +61,7 @@ maximum backoff fails immediately. There is no fallback between providers.
 SQLite by default. The schema uses portable types for a later PostgreSQL move, which has not
 been tested. Apply migrations with `python -m sentinelqa db upgrade`. Response text and score
 detail are not stored unless `STORE_RESPONSE_CONTENT=true`. Datasets and prompts are stored in
-full, so keep sensitive data out of them until PII redaction exists.
+full unless `REDACT_PII=true` replaces recognisable personal data first.
 
 ## Data flow
 
