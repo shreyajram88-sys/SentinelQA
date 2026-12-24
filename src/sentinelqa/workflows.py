@@ -8,8 +8,9 @@ from pathlib import Path
 from sentinelqa.bootstrap import Services, build_services
 from sentinelqa.core.config import Settings
 from sentinelqa.core.exceptions import ConflictError, ReportError, ReportRecoveryError
-from sentinelqa.domain.evaluation import Baseline, Comparison, RunMetrics
-from sentinelqa.domain.runs import RunRecord, Verdict
+from sentinelqa.domain.evaluation import Baseline, Comparison, RegressionPolicy, RunMetrics
+from sentinelqa.domain.runs import RunRecord, RunStatus, Verdict
+from sentinelqa.engine.evaluator import build_evaluators
 from sentinelqa.loading import load_baseline, load_dataset, load_prompt, load_suite
 from sentinelqa.providers.factory import build_provider
 from sentinelqa.providers.mock_behaviours import build_mock
@@ -77,6 +78,66 @@ def evaluate(
     return services.evaluation.run(
         data, template, loaded, model, workers=settings.max_concurrent_requests
     )
+
+
+@dataclass(frozen=True)
+class ReplayResult:
+    run: RunRecord
+    comparison: Comparison
+    same_answers: int
+    total: int
+
+
+def replay(
+    services: Services, settings: Settings, run_id: str, suite: Path, *, provider: str | None = None
+) -> ReplayResult:
+    """Repeat a stored run with its own dataset, prompt, model and policy, and compare the two.
+
+    The database keeps only a hash of each evaluator's configuration, so the suite file is needed.
+    """
+    original = services.runs.get(run_id)
+    config = original.config
+    if original.status is not RunStatus.COMPLETED:
+        raise ConflictError("only a completed run can be replayed")
+    if provider is not None and provider != config.provider:
+        raise ConflictError(f"the run used the {config.provider} provider, not {provider}")
+    if config.provider == "groq" and provider is None:
+        raise ConflictError("the run used a hosted model; add --provider groq to spend quota on it")
+    loaded = load_suite(suite)
+    if {e.ref for e in build_evaluators(loaded.evaluators)} != set(config.evaluators):
+        raise ConflictError(f"the evaluators in {suite} are not the ones the run used")
+    loaded = loaded.model_copy(
+        update={
+            "name": config.suite_name,
+            "policy": RegressionPolicy.model_validate(config.model_dump(mode="json")["policy"]),
+        }
+    )
+    data = services.catalog.dataset(config.dataset_name, config.dataset_hash)
+    template = services.catalog.prompt(config.prompt_name, config.prompt_hash)
+    if settings.redact_pii and personal_data(data, template):
+        raise ConflictError(
+            "the run was stored with personal data, which REDACT_PII=true does not let through; "
+            "run the evaluation again instead"
+        )
+    # The recorded model, whatever the settings name today.
+    settings = settings.model_copy(
+        update={"groq_model": config.model, "ollama_model": config.model}
+    )
+    mock = build_mock(loaded.mock_behaviour) if config.provider == "mock" else None
+    model = build_provider(settings, config.provider, mock=mock)
+    run = services.evaluation.run(
+        data,
+        template,
+        loaded,
+        model,
+        seed=config.seed,
+        workers=settings.max_concurrent_requests,
+    )
+    before = {r.case_id: r.output_sha256 for r in services.runs.results(run_id)}
+    after = {r.case_id: r.output_sha256 for r in services.runs.results(run.run_id)}
+    same = sum(digest is not None and digest == after.get(case) for case, digest in before.items())
+    comparison = services.evaluation.compare_replay(run.run_id, run_id)
+    return ReplayResult(run, comparison, same, len(before))
 
 
 def export_baseline(services: Services, name: str, path: Path, *, replace: bool = False) -> None:
