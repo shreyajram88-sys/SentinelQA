@@ -1,4 +1,4 @@
-"""Credential masking helpers. PII detection and redaction are not implemented."""
+"""Credential masking helpers. Personal data is handled in `pii.py`."""
 
 from typing import Any
 
