@@ -7,6 +7,7 @@ is run for real against the application served on a local port.
 
 import ast
 import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -112,9 +113,20 @@ def test_the_health_check_calls_the_real_endpoint_with_the_standard_library() ->
     assert not [1 for keyword, _ in RUNTIME if keyword == "HEALTHCHECK"]  # Compose owns it
 
 
+def child_environment() -> dict[str, str]:
+    """The environment without the coverage variables that `pytest --cov` sets for child processes.
+
+    With them the children record statement data, not the branch data of the main process, and the
+    final combine step can fail. Nothing these children run needs measuring.
+    """
+    return {k: v for k, v in os.environ.items() if not k.startswith(("COV_CORE_", "COVERAGE_"))}
+
+
 def run_health_check(port: int) -> int:
     code = health_code().replace(f":{EXPOSED}/", f":{port}/")
-    done = subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=30)
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, timeout=30, env=child_environment()
+    )
     return done.returncode
 
 
@@ -130,6 +142,7 @@ def test_the_health_check_code_passes_against_the_served_app_and_fails_without_i
         + ["--port", str(port), "--log-level", "warning"],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        env=child_environment(),
     )
     try:
         deadline = time.monotonic() + 30
