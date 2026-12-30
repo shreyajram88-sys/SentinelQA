@@ -2,9 +2,19 @@
 
 [![tests](https://github.com/shreyajram88-sys/SentinelQA/actions/workflows/tests.yml/badge.svg)](https://github.com/shreyajram88-sys/SentinelQA/actions/workflows/tests.yml)
 
-[See a real result](https://shreyajram88-sys.github.io/SentinelQA/)
-
 **Did that prompt change make the answers worse?** SentinelQA runs a prompt against a set of questions with known answers, compares the result with an earlier version, and fails the build when the drop is statistically confirmed.
+
+| Link | What it is |
+|---|---|
+| [Web page](https://shreyajram88-sys.github.io/SentinelQA/) | A one-page showcase with a real result. Nothing to install |
+| [Video](https://shreyajram88-sys.github.io/SentinelQA/video/how_it_works.mp4) | How it works, step by step (70 seconds, no sound) |
+| [Release 1.0.0](https://github.com/shreyajram88-sys/SentinelQA/releases/tag/v1.0.0) | The version to install, with its notes |
+
+## See how it works
+
+[![Animation in six steps: a prompt is shortened, both versions answer the same 40 questions, 10 answers become wrong, the report says REGRESSION, the offline demo runs, and the GitHub Action checks pull requests](docs/video/how_it_works.gif)](https://shreyajram88-sys.github.io/SentinelQA/video/how_it_works.mp4)
+
+*Click the animation to open the video, which you can pause. Steps 1 to 4 show a real result from a local model. Step 5 is the offline demo, which uses a scripted stand-in for a model.*
 
 ![SentinelQA report with a REGRESSION verdict: the pass rate fell from 100% to 75%, with 10 newly failing cases out of 40](docs/sample_report/real_model_regression.png)
 
