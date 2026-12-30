@@ -4,13 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sentinelqa"
-version = "0.1.0"
+version = "1.0.0"
 description = "LLM quality assurance and regression detection platform"
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 license = "MIT"
 authors = [{name = "SentinelQA contributors"}]
 dynamic = ["dependencies"]
+
+[project.urls]
+Repository = "https://github.com/shreyajram88-sys/SentinelQA"
+Changelog = "https://github.com/shreyajram88-sys/SentinelQA/blob/main/CHANGELOG.md"
 
 [project.scripts]
 sentinelqa = "sentinelqa.cli.commands:main"

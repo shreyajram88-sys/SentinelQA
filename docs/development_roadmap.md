@@ -10,9 +10,11 @@
 | 4 | Hallucination, semantic and security checks, PII redaction, clustering, human review, replay, optional judge | Pattern-based PII redaction and replay are done, and there is a small prompt injection set; the rest is planned |
 | 5 | Cost forecasting, tracing, history, audit, Slack alerts, release-readiness score | Planned, not started |
 | 6 | Full CLI, versioned API with authentication, dashboard | Planned. The CLI has `db upgrade`, `init`, `run`, `compare`, `replay`, `baseline`, `gate` and `demo`; the API has only `/health`; there is no dashboard |
-| 7 | Hardening: end-to-end and security tests, dependency audit | Planned |
-| 8 | GitHub publication and CI quality gates | Partly done: the repository is published on GitHub, and the `tests` and `evaluation-foundation` workflows exist and have passed. Not done or not verified: deployment, branch protection, required-check configuration and release steps |
-| 9 | Deployment (needs owner approval) | Planned |
+| 7 | Hardening: end-to-end and security tests, dependency audit | Done: pinned packages, actions and base image, a weekly package audit and a security policy. The security tests are the prompt injection set, run by hand |
+| 8 | GitHub publication and CI quality gates | Partly done: the repository is published on GitHub, and the `tests`, `security` and `evaluation-foundation` workflows exist and have passed. Branch protection is not set up |
+| 9 | Deployment (needs owner approval) | Version 1.0.0 is prepared as a GitHub release and a static web page. No server is hosted |
+
+The dashboard of Phase 6 is planned for version 1.1. The rest of Phases 4 and 5 follows only if it proves useful.
 
 ## Requirement status
 

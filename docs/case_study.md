@@ -4,8 +4,8 @@ SentinelQA answers one question: *did this prompt change make the answers worse?
 needs two things. It must notice real damage, and it must not raise an alarm, or claim success,
 without evidence. This page tests both, first on a scripted model and then on two real ones.
 
-**In short:** cutting one category from a prompt made a real local model fail 10 of 40 questions it had
-answered correctly before. SentinelQA confirmed the regression (p = 0.00195). On a smaller set of 16
+**In short:** cutting most of a prompt's category guide made a real local model fail 10 of 40 questions
+it had answered correctly before. SentinelQA confirmed the regression (p = 0.00195). On a smaller set of 16
 questions it had seen the same damage and declined to call it proven. In a separate test, prompt
 injection got past the prompt in 8 of 20 attempts, and hardening the prompt cut that to 3.
 

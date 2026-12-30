@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (2026-12-30)
 
-The first release will contain:
+The first release:
 
 - `run`, `compare` and `baseline`: evaluate a prompt on a dataset and compare it with an earlier run,
   using paired statistical tests.
