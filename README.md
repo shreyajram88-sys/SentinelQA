@@ -2,6 +2,8 @@
 
 [![tests](https://github.com/shreyajram88-sys/SentinelQA/actions/workflows/tests.yml/badge.svg)](https://github.com/shreyajram88-sys/SentinelQA/actions/workflows/tests.yml)
 
+[See a real result](https://shreyajram88-sys.github.io/SentinelQA/)
+
 **Did that prompt change make the answers worse?** SentinelQA runs a prompt against a set of questions with known answers, compares the result with an earlier version, and fails the build when the drop is statistically confirmed.
 
 ![SentinelQA report with a REGRESSION verdict: the pass rate fell from 100% to 75%, with 10 newly failing cases out of 40](docs/sample_report/real_model_regression.png)

@@ -69,6 +69,7 @@ REPOSITORY_TESTS = (
     "tests/unit/test_evaluation_workflow.py",
     "tests/unit/test_packaging_entry.py",
     "tests/unit/test_pinned_tools.py",
+    "tests/unit/test_web_page.py",
     "tests/unit/test_version_consistency.py",
     "tests/unit/test_wheel_workflow.py",
     "tests/unit/test_docker_compose.py",
