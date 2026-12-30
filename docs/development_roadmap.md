@@ -11,8 +11,8 @@
 | 5 | Cost forecasting, tracing, history, audit, Slack alerts, release-readiness score | Planned, not started |
 | 6 | Full CLI, versioned API with authentication, dashboard | Planned. The CLI has `db upgrade`, `init`, `run`, `compare`, `replay`, `baseline`, `gate` and `demo`; the API has only `/health`; there is no dashboard |
 | 7 | Hardening: end-to-end and security tests, dependency audit | Done: pinned packages, actions and base image, a weekly package audit and a security policy. The security tests are the prompt injection set, run by hand |
-| 8 | GitHub publication and CI quality gates | Partly done: the repository is published on GitHub, and the `tests`, `security` and `evaluation-foundation` workflows exist and have passed. Branch protection is not set up |
-| 9 | Deployment (needs owner approval) | Version 1.0.0 is prepared as a GitHub release and a static web page. No server is hosted |
+| 8 | GitHub publication and CI quality gates | Done: the repository is published on GitHub, and the `tests`, `security` and `evaluation-foundation` workflows exist and have passed. `main` cannot be deleted or force-pushed, and accepts only commits that passed `test`, `wheel` and `docker` |
+| 9 | Deployment (needs owner approval) | Done: version 1.0.0 is a GitHub release with a static [web page](https://shreyajram88-sys.github.io/SentinelQA/). No server is hosted |
 
 The dashboard of Phase 6 is planned for version 1.1. The rest of Phases 4 and 5 follows only if it proves useful.
 
