@@ -2,11 +2,13 @@
 
 [![tests](https://github.com/shreyajram88-sys/SentinelQA/actions/workflows/tests.yml/badge.svg)](https://github.com/shreyajram88-sys/SentinelQA/actions/workflows/tests.yml)
 
+[See a real result](https://shreyajram88-sys.github.io/SentinelQA/)
+
 **Did that prompt change make the answers worse?** SentinelQA runs a prompt against a set of questions with known answers, compares the result with an earlier version, and fails the build when the drop is statistically confirmed.
 
 ![SentinelQA report with a REGRESSION verdict: the pass rate fell from 100% to 75%, with 10 newly failing cases out of 40](docs/sample_report/real_model_regression.png)
 
-*A real result. Cutting one category from a prompt made a local model (`qwen3.5:4b`) fail 10 of 40 questions it had answered correctly before. The [case study](docs/case_study.md) has the details, the limits and the runs that did not prove anything.*
+*A real result. Cutting most of a prompt's category guide made a local model (`qwen3.5:4b`) fail 10 of 40 questions it had answered correctly before. The [case study](docs/case_study.md) has the details, the limits and the runs that did not prove anything.*
 
 - **Evidence, not a feeling.** Each question is compared with itself across the two versions, using an exact McNemar test and confidence intervals. If the evidence is too thin, it says so.
 - **Free and offline by default.** The demo and the tests need no API key. Real models can run locally with Ollama, or through Groq.
@@ -79,10 +81,10 @@ jobs:
   prompt-gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0 # the gate reads the base revision from this clone
-      - uses: shreyajram88-sys/SentinelQA@main
+      - uses: shreyajram88-sys/SentinelQA@v1
         with:
           prompt: evals/prompt.json
           dataset: evals/dataset.json

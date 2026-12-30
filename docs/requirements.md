@@ -20,7 +20,7 @@ SentinelQA evaluates versions of prompts and LLM-powered applications against ve
 | 3 | Prompt registry and versioning | Partial: load, hash, store; no listing or history commands |
 | 4 | Baseline comparison | Implemented |
 | 5 | Regression detection | Implemented |
-| 6 | Statistical significance testing | Implemented; formulas not checked against published examples |
+| 6 | Statistical significance testing | Implemented; the McNemar and Newcombe results match published examples |
 | 7 | CI/CD quality gates | Implemented for pull requests, with the mock provider and two prompts |
 | 8 | HTML and JSON reports | Implemented |
 

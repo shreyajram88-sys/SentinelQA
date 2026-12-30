@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="description" content="SentinelQA compares two versions of an LLM prompt and fails the build when the answers got measurably worse.">
+<title>SentinelQA: did that prompt change make the answers worse?</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#102a43;--soft:#52606d;--line:#d5dce4;--panel:#f3f6f9;--link:#0b5cad;--ok:#7b8fa3;--bad:#c0341d}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a26;--ink:#e6edf4;--soft:#a3b3c2;--line:#2c3d4f;--panel:#172534;--link:#7db8f5;--ok:#70859a;--bad:#ff7d61}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main,footer{max-width:46rem;margin:0 auto;padding:0 1.25rem}
+main{padding-top:3.5rem}
+h1{font-size:clamp(1.9rem,6vw,2.75rem);line-height:1.12;letter-spacing:-.02em;margin:.4rem 0 1rem;text-wrap:balance}
+h2{font-size:1.35rem;line-height:1.3;margin:3rem 0 .75rem}
+p{margin:.75rem 0}
+a{color:var(--link);text-underline-offset:.15em}
+a:focus-visible,pre:focus-visible{outline:3px solid var(--link);outline-offset:3px}
+.name{font-weight:650;margin:0}
+.lead{font-size:1.2rem;color:var(--soft)}
+.soft{color:var(--soft)}
+.result{border:1px solid var(--line);border-top:4px solid var(--bad);padding:1.25rem;margin:2.25rem 0}
+.verdict{font-weight:700;font-size:1.3rem;margin:0}
+.verdict b{color:var(--bad)}
+table{border-collapse:collapse;width:100%}
+.result table{margin:1rem 0}
+th,td{text-align:left;padding:.4rem .5rem .4rem 0;vertical-align:middle}
+.result th{font-weight:500;width:6rem}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-right:0}
+.marks{line-height:1}
+i{display:inline-block;width:.95rem;height:.95rem;margin:.12rem;vertical-align:middle}
+.ok{background:var(--ok);border-radius:50%}
+.bad{border:.22rem solid var(--bad)}
+.scroll table{min-width:26rem}
+@media (max-width:30rem){.result th{width:5rem}i{width:.72rem;height:.72rem;margin:.06rem}.bad{border-width:.16rem}}
+.runs td,.runs th{border-top:1px solid var(--line);padding:.6rem .75rem .6rem 0}
+.runs th{font-weight:500}
+.runs thead th{border-top:0;color:var(--soft);font-size:.95rem}
+.scroll{overflow-x:auto}
+pre{background:var(--panel);padding:1rem;overflow-x:auto;font:.92rem/1.55 ui-monospace,Consolas,monospace}
+li{margin:.4rem 0}
+ul{padding-left:1.2rem}
+footer{border-top:1px solid var(--line);margin-top:3.5rem;padding-top:1.25rem;padding-bottom:3rem;color:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+<p class="name">SentinelQA</p>
+<h1>Did that prompt change make the answers worse?</h1>
+<p class="lead">SentinelQA asks a model the same questions with the old prompt and the new one, compares the
+answers, and fails the build when a drop is statistically confirmed.</p>
+<p><a href="https://github.com/shreyajram88-sys/SentinelQA">Source code on GitHub</a> · <a href="#try">Try it without an API key</a></p>
+
+<section class="result" aria-labelledby="result">
+<h2 id="result" class="verdict">40 correct answers became 30: <b>REGRESSION</b></h2>
+<p class="soft">A prompt that sorts customer messages lost most of its category guide, and all mention of shipping. This
+is what a real local model (qwen3.5:4b) then got right.</p>
+<table>
+<caption class="soft" style="text-align:left"><i class="ok"></i> still correct &nbsp; <i class="bad"></i> newly wrong</caption>
+<tbody>
+<tr data-category="shipping"><th scope="row">shipping</th><td class="marks" aria-hidden="true"><i class="bad"></i><i class="bad"></i><i class="bad"></i><i class="bad"></i><i class="bad"></i><i class="bad"></i><i class="bad"></i><i class="bad"></i><i class="bad"></i></td><td class="num">0 of 9</td></tr>
+<tr data-category="billing"><th scope="row">billing</th><td class="marks" aria-hidden="true"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="bad"></i></td><td class="num">7 of 8</td></tr>
+<tr data-category="account"><th scope="row">account</th><td class="marks" aria-hidden="true"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i></td><td class="num">8 of 8</td></tr>
+<tr data-category="technical"><th scope="row">technical</th><td class="marks" aria-hidden="true"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i></td><td class="num">8 of 8</td></tr>
+<tr data-category="other"><th scope="row">other</th><td class="marks" aria-hidden="true"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i></td><td class="num">7 of 7</td></tr>
+</tbody>
+</table>
+<p>The original prompt answered all 40 correctly, twice. A drop like this is very unlikely to be chance
+(p = 0.00195). <a href="sample_report/real_model_regression.html">Open the full report</a></p>
+</section>
+
+<h2>It also says when it cannot tell</h2>
+<p>The same damage on fewer questions is weaker evidence, so the answer changes.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Results on real models">
+<table class="runs">
+<thead><tr><th scope="col">What was tested</th><th scope="col">Correct before</th><th scope="col">After</th><th scope="col">Verdict</th></tr></thead>
+<tbody>
+<tr><th scope="row">Guide cut, 40 questions</th><td>40</td><td>30</td><td>Regression</td></tr>
+<tr><th scope="row">Guide cut, 16 questions</th><td>16</td><td>13</td><td>Inconclusive</td></tr>
+<tr><th scope="row">Same prompt twice, 40 questions</th><td>40</td><td>40</td><td>Pass</td></tr>
+</tbody>
+</table>
+</div>
+<p>In another test, 20 customer messages tried to trick the model. It resisted 12 with the original prompt
+and 17 with a hardened one. That improvement was not large enough to confirm, and the
+<a href="sample_report/injection.html">report</a> says so.</p>
+
+<h2 id="try">Try it</h2>
+<p>With Python 3.13 and Git, the demo runs offline. It needs no account and no API key.</p>
+<pre tabindex="0"><code>python -m pip install "git+https://github.com/shreyajram88-sys/SentinelQA@v1.0.0"
+python -m sentinelqa demo</code></pre>
+<p>The demo uses a scripted stand-in for a model. Real models can run free on your own computer with Ollama.</p>
+<p>To check prompts in pull requests, add the <a href="https://github.com/shreyajram88-sys/SentinelQA#use-the-gate-in-another-repository">GitHub Action</a>.</p>
+
+<h2>What it does not do</h2>
+<ul>
+<li>It checks answers against known ones. It does not detect hallucinations or compare meaning.</li>
+<li>Only one large, deliberate regression has been confirmed on a real model. Subtle ones are untested.</li>
+<li>It measures how a prompt handles injection attempts. It does not protect an application from them.</li>
+</ul>
+<p>The <a href="https://github.com/shreyajram88-sys/SentinelQA/blob/main/docs/case_study.md">case study</a> has every experiment, including those that
+proved nothing.</p>
+</main>
+<footer>MIT licence. This page contains no tracking code.
+<a href="https://github.com/shreyajram88-sys/SentinelQA/security/policy">Report a security problem</a></footer>
+</body>
+</html>
